@@ -19,12 +19,13 @@ const PATHS = {
   download: 'M12 3v12M7 10l5 5 5-5M5 21h14',
   sparkle: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z',
   menu: 'M4 6h16M4 12h16M4 18h16',
+  search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.35-4.35',
 }
 
 export default function Icon({ name, size = 20 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
-         strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+         strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" data-icon={name}>
       <path d={PATHS[name] || PATHS.sparkle} />
     </svg>
   )

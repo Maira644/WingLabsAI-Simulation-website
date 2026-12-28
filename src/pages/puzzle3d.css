@@ -1,0 +1,47 @@
+/* aerospace jigsaw theme, loaded after puzzle.css */
+.dp-page .dp-panel { border: 1px solid #3d5bb0; border-radius: 6px; box-shadow: 0 8px 0 #060a1c, 0 18px 34px #0007;
+  background: linear-gradient(#60a5fa12 1px, transparent 1px) 0 0 / 22px 22px, linear-gradient(90deg, #60a5fa12 1px, transparent 1px) 0 0 / 22px 22px, #101a3c; }
+.dp-page .dp-board { background: radial-gradient(circle at 50% 0, #2449a8aa, transparent 45%), #0e1736; }
+
+.dp-page .dp-row { gap: 9px; perspective: 600px; }
+.dp-page .dp-tile { border-radius: 5px; transform-style: preserve-3d; box-shadow: 0 5px 0 #070b1c; transition: translate .15s; }
+.dp-page .dp-tile:not(.dp-correct, .dp-present, .dp-absent) { background: #27366f; border-color: #6f8fe0; }
+.dp-page .dp-tile:not(:last-child)::before { content: ''; position: absolute; z-index: 1; right: -8px; top: calc(50% - 6px); width: 12px; height: 12px; border-radius: 50%; background: #27366f; }
+.dp-page .dp-tile:not(:first-child)::after { content: ''; position: absolute; left: -3px; top: calc(50% - 6px); width: 12px; height: 12px; border-radius: 50%; background: #0e1736; }
+.dp-page .dp-correct::before { background: #059669 !important; }
+.dp-page .dp-present::before { background: #a04a08 !important; }
+.dp-page .dp-absent::before { background: #2c3349 !important; }
+.dp-page .dp-filled { translate: 0 -4px; }
+.dp-page .dp-correct, .dp-page .dp-present, .dp-page .dp-absent { box-shadow: 0 5px 0 #070b1c; animation: pz-snap .6s calc(var(--i, 0) * 130ms) backwards; }
+.dp-page .dp-win .dp-tile { animation: pz-snap .6s calc(var(--i) * 130ms) backwards, pz-hop .7s calc(1s + var(--i) * 90ms) 3; }
+.dp-page .dp-rules .dp-tile::before, .dp-page .dp-rules .dp-tile::after { display: none; }
+.dp-page .dp-key { height: 46px; box-shadow: 0 5px 0 #070b18; }
+.dp-page .dp-key:active { transform: translateY(4px); box-shadow: 0 1px 0 #070b18; }
+
+.lb { position: relative; overflow: hidden; height: 210px; flex: none; perspective: 600px; border: 1px solid #3d5bb0;
+  background: radial-gradient(1.5px 1.5px at 30px 25px, #fff, transparent) 0 0 / 97px 71px, linear-gradient(#050818, #172a66); }
+.lb-planet { position: absolute; left: -10%; right: -10%; bottom: -150px; height: 185px; border-radius: 50%; background: #2563a8; box-shadow: 0 0 30px #38bdf8; }
+.lb-lift { position: absolute; left: 50%; bottom: 30px; width: 80px; margin-left: -40px; }
+.lb-rocket { position: relative; width: 80px; height: 160px; transform-style: preserve-3d; animation: pz-spin 9s linear infinite; }
+.lb-rocket div, .lb-rocket svg { position: absolute; inset: 0; }
+.lb-rocket path, .lb-rocket circle { fill: #60a5fa14; stroke: #60a5fa; stroke-dasharray: 4 3; transition: fill .5s; }
+.built-1 .p0, .built-2 .p0, .built-3 .p0, .built-4 .p0 { fill: #f97316; stroke: none; }
+.built-2 .p1, .built-3 .p1, .built-4 .p1 { fill: #cbd5f5; stroke: none; }
+.built-3 .p2, .built-4 .p2 { fill: #eef3ff; stroke: none; }
+.built-3 .window, .built-4 .window { fill: #38bdf8; }
+.built-4 .p3 { fill: #ef4444; stroke: none; }
+.lb-flame { position: absolute; top: 152px; left: 30px; width: 20px; height: 60px; opacity: 0; border-radius: 0 0 50% 50%; background: linear-gradient(#fff, #fbbf24, #ef444400); animation: pz-flame .15s infinite alternate; }
+.lb-won .lb-flame { opacity: 1; }
+.lb-won .lb-lift { animation: pz-launch 3s 1.2s cubic-bezier(.6, 0, 1, .6) forwards; }
+.lb-lost .lb-lift { rotate: 14deg; filter: grayscale(1); }
+.lb ol { position: absolute; right: 12px; top: 20px; margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: .75rem; }
+.lb li { padding: .25rem .6rem; border: 1px dashed #6f8fe0; color: #9aa4c4; }
+.lb li.on { border: 1px solid #f5c542; background: #f5c542; color: #14110a; font-weight: 700; }
+.lb p { position: absolute; left: 12px; top: 14px; margin: 0; max-width: 11ch; font-weight: 700; }
+@keyframes pz-snap { from { transform: translateZ(120px) rotateX(-180deg); opacity: 0; } }
+@keyframes pz-hop { 50% { translate: 0 -12px; } }
+@keyframes pz-spin { to { transform: rotateY(360deg); } }
+@keyframes pz-flame { to { scale: 1 .7; } }
+@keyframes pz-launch { to { translate: 0 -320px; } }
+@media (max-width: 480px) { .dp-page .dp-row { gap: 7px; } .lb ol { font-size: .65rem; } }
+@media (prefers-reduced-motion: reduce) { .lb * { animation: none !important; } }

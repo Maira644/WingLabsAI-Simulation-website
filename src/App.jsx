@@ -15,6 +15,7 @@ import Certificates from './pages/Certificates'
 import VerifyCertificate from './pages/VerifyCertificate'
 import Puzzle from './pages/Puzzle'
 import TimeTravel from './pages/TimeTravel'
+import Detective from './pages/Detective'
 import Leaderboard from './pages/Leaderboard'
 import Profile from './pages/Profile'
 import ForgotPassword from './pages/ForgotPassword'
@@ -59,6 +60,7 @@ export default function App() {
         <Route path="certificates" element={<Certificates />} />
         <Route path="puzzle" element={<Puzzle />} />
         <Route path="time-travel" element={<TimeTravel />} />
+        <Route path="detective/:caseId?" element={<Detective />} />
         <Route path="leaderboard" element={<Leaderboard />} />
         <Route path="profile" element={<Profile />} />
       </Route>

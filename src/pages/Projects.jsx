@@ -3,8 +3,9 @@ import { useSearchParams } from 'react-router-dom'
 import { courses, projects } from '../api/api'
 import { useAuth } from '../context/AuthContext'
 import { useAsync, useDocumentTitle } from '../hooks'
-import { Async, Empty, ErrorBox, PageHeader } from '../components/ui'
+import { Async, Empty, ErrorBox } from '../components/ui'
 import Markdown from '../components/Markdown'
+import './projectLab.css'
 
 const iconProps = (size = 15) => ({
   width: size,
@@ -59,7 +60,7 @@ const Icons = {
 
 function CourseSelect({ courses: all, value, onChange }) {
   return (
-    <div style={{ position: 'relative', maxWidth: 360, width: '100%' }}>
+    <div className="pl-course-select" style={{ position: 'relative', maxWidth: 360, width: '100%' }}>
       <span
         style={{
           position: 'absolute',
@@ -83,8 +84,6 @@ function CourseSelect({ courses: all, value, onChange }) {
           WebkitAppearance: 'none',
           padding: '.68rem 2.4rem .68rem 2.5rem',
           borderRadius: 10,
-          background: 'linear-gradient(90deg, rgba(43, 123, 255, 0.14) 0%, rgba(20, 29, 54, 0.9) 100%)',
-          border: '1px solid rgba(96, 165, 250, 0.42)',
           color: 'var(--text)',
           colorScheme: 'dark',
           fontSize: '.92rem',
@@ -128,6 +127,7 @@ function Project({ project }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [latest, setLatest] = useState(null)
+  const rubricTotal = project.rubric?.reduce((total, item) => total + (Number(item.max) || 0), 0) || 0
 
   const submit = async (e) => {
     e.preventDefault()
@@ -147,15 +147,13 @@ function Project({ project }) {
     <div className="stack" style={{ gap: '1.25rem' }}>
       {/* Project Brief Card */}
       <div
-        className="card"
+        className="card pl-card pl-project-card"
         style={{
           padding: '1.5rem',
-          borderColor: 'rgba(96, 165, 250, 0.3)',
-          background: 'linear-gradient(180deg, rgba(43, 123, 255, 0.08) 0%, var(--card) 38%)',
         }}
       >
         <div
-          className="row row-between"
+          className="row row-between pl-project-header"
           style={{
             alignItems: 'center',
             gap: '1rem',
@@ -167,6 +165,7 @@ function Project({ project }) {
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem' }}>
             <span
+              className="pl-project-icon"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -185,14 +184,11 @@ function Project({ project }) {
             <h2 style={{ margin: 0 }}>{project.title}</h2>
           </div>
           <span
-            className="pill"
+            className="pill pl-difficulty"
             style={{
               display: 'inline-flex',
               alignItems: 'center',
               gap: '.35rem',
-              color: '#f5b942',
-              background: 'rgba(245, 185, 66, 0.12)',
-              borderColor: 'rgba(245, 185, 66, 0.38)',
               fontWeight: 600,
             }}
           >
@@ -201,63 +197,42 @@ function Project({ project }) {
           </span>
         </div>
 
-        <Markdown>{project.brief}</Markdown>
+        <div className="pl-project-markdown">
+          <Markdown>{project.brief}</Markdown>
+        </div>
 
         {project.rubric?.length > 0 && (
           <div
+            className="pl-rubric"
             style={{
               marginTop: '1.35rem',
-              padding: '1.1rem 1.2rem',
-              borderRadius: 12,
-              background: 'rgba(10, 14, 31, 0.45)',
-              border: '1px solid rgba(31, 169, 113, 0.25)',
             }}
           >
-            <h3 style={{ display: 'flex', alignItems: 'center', gap: '.5rem', margin: '0 0 .75rem', fontSize: '1rem' }}>
-              <span style={{ color: '#5fe0aa', display: 'inline-flex' }}><Icons.ClipboardCheck size={17} /></span>
-              How you are graded
-            </h3>
-            <table className="simple" style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <tbody>
-                {project.rubric.map((r, i) => (
-                  <tr
-                    key={i}
-                    style={{
-                      borderBottom: i === project.rubric.length - 1 ? 0 : '1px solid rgba(255, 255, 255, 0.06)',
-                    }}
-                  >
-                    <td style={{ padding: '.6rem 0', fontSize: '.93rem' }}>{r.criterion}</td>
-                    <td style={{ width: 100, textAlign: 'right', padding: '.6rem 0' }}>
-                      <span
-                        className="pill"
-                        style={{
-                          fontSize: '.76rem',
-                          fontWeight: 700,
-                          padding: '.16rem .6rem',
-                          color: '#f5b942',
-                          background: 'rgba(245, 185, 66, 0.12)',
-                          borderColor: 'rgba(245, 185, 66, 0.35)',
-                        }}
-                      >
-                        {r.max} pts
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="pl-rubric-header">
+              <h3>
+                <span><Icons.ClipboardCheck size={17} /></span>
+                How you are graded
+              </h3>
+              <span className="pl-rubric-total">{rubricTotal} pts total</span>
+            </div>
+            <div className="pl-rubric-list">
+              {project.rubric.map((r, i) => (
+                <div className="pl-rubric-row" key={i}>
+                  <span className="pl-rubric-criterion">{r.criterion}</span>
+                  <span className="pill pl-rubric-points">{r.max} pts</span>
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </div>
 
       {/* Submit Work Form */}
       <form
-        className="card"
+        className="card pl-card pl-submit-card"
         onSubmit={submit}
         style={{
           padding: '1.5rem',
-          borderColor: 'rgba(56, 189, 248, 0.28)',
-          background: 'linear-gradient(180deg, rgba(56, 189, 248, 0.06) 0%, var(--card) 55%)',
         }}
       >
         <h3 style={{ display: 'flex', alignItems: 'center', gap: '.5rem', marginBottom: '1rem' }}>
@@ -277,7 +252,7 @@ function Project({ project }) {
         </div>
         {error && <ErrorBox error={error} />}
         <button
-          className="btn"
+          className="btn pl-submit-btn"
           style={{ marginTop: '1rem', display: 'inline-flex', alignItems: 'center', gap: '.45rem' }}
           disabled={busy || notes.trim().length < 10}
         >
@@ -310,7 +285,7 @@ function Submission({ s, onRetry, busy, highlight }) {
 
   return (
     <div
-      className="card"
+      className="card pl-card pl-submission"
       style={{
         padding: '1.25rem 1.5rem',
         borderLeft: status ? `3px solid ${status.color}` : '1px solid var(--line)',
@@ -374,10 +349,64 @@ export default function Projects() {
   useEffect(() => { if (!params.get('course') && slug) setParams({ course: slug }, { replace: true }) }, [slug]) // eslint-disable-line
 
   return (
-    <>
-      <PageHeader title="Project Lab" subtitle="Build something real and get feedback from the AI reviewer." />
-      <div style={{ width: '100%', maxWidth: 820, margin: '0 auto 1.25rem' }}>
+    <div className="pl-page">
+      <section className="pl-hero" aria-labelledby="pl-project-lab-title">
+        <div className="pl-hero-grid" aria-hidden="true" />
+        <div className="pl-blueprint-line pl-blueprint-line-a" aria-hidden="true" />
+        <div className="pl-blueprint-line pl-blueprint-line-b" aria-hidden="true" />
+        <div className="pl-circuit pl-circuit-a" aria-hidden="true" />
+        <div className="pl-circuit pl-circuit-b" aria-hidden="true" />
+        <div className="pl-lab-vessels" aria-hidden="true">
+          <div className="pl-beaker pl-beaker-left">
+            <span className="pl-beaker-rim" />
+            <span className="pl-beaker-glass">
+              <span className="pl-beaker-liquid">
+                <i /><i /><i /><i />
+              </span>
+            </span>
+            <span className="pl-beaker-ticks" />
+            <span className="pl-beaker-highlight" />
+          </div>
+          <div className="pl-tube pl-tube-left">
+            <span className="pl-tube-rim" />
+            <span className="pl-tube-liquid">
+              <i /><i /><i /><i />
+            </span>
+            <span className="pl-tube-highlight" />
+          </div>
+          <div className="pl-flask pl-flask-right">
+            <span className="pl-flask-neck" />
+            <span className="pl-flask-rim" />
+            <span className="pl-flask-glass">
+              <span className="pl-flask-liquid">
+                <i /><i /><i /><i /><i />
+              </span>
+            </span>
+          </div>
+          <div className="pl-tube pl-tube-small">
+            <span className="pl-tube-rim" />
+            <span className="pl-tube-liquid">
+              <i /><i /><i />
+            </span>
+            <span className="pl-tube-highlight" />
+          </div>
+        </div>
+        <div className="pl-hero-copy">
+          <span className="pl-eyebrow">BUILD <i /> TEST <i /> LAUNCH</span>
+          <h1 id="pl-project-lab-title" className="pl-title">Project Lab</h1>
+          <p className="pl-lead">Design, assemble, and ship something real—then get feedback from the AI reviewer.</p>
+          <div className="pl-steps" aria-label="Project workflow">
+            <span><b>1</b> Pick a project</span>
+            <span><b>2</b> Build it</span>
+            <span><b>3</b> Submit &amp; earn</span>
+          </div>
+        </div>
+        <div className="pl-scan" aria-hidden="true" />
+      </section>
+
+      <div className="pl-simulation">
         <div
+          className="pl-simulation-frame"
           style={{
             width: '100%',
             height: 460,
@@ -405,8 +434,7 @@ export default function Projects() {
             href="https://darkgryffin.itch.io/winglabs-ai-simulation"
             target="_blank"
             rel="noopener noreferrer"
-            className="muted small"
-            style={{ textDecoration: 'none' }}
+            className="pl-simulation-link"
           >
             Open simulation in new tab ↗
           </a>
@@ -420,6 +448,6 @@ export default function Projects() {
             : ps.map((p) => <Project key={p.id} project={p} />)}</Async>
         </div>
       )}</Async>
-    </>
+    </div>
   )
 }

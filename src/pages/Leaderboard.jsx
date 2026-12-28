@@ -2,6 +2,7 @@ import { progress } from '../api/api'
 import { useAsync, useDocumentTitle } from '../hooks'
 import { Async, Empty, PageHeader } from '../components/ui'
 import Icon from '../components/Icon'
+import Podium from '../components/Podium'
 import { LEADERBOARD_SIZE } from '../config'
 
 const MEDAL_COLORS = {
@@ -25,10 +26,13 @@ export default function Leaderboard() {
         const maxPoints = Math.max(...rows.map((r) => r.total_points || 0), 1)
 
         return (
+          <>
+          <div style={{ maxWidth: 920, margin: '0 auto' }}><Podium rows={rows} /></div>
           <div
             className="card"
             style={{
               maxWidth: 920,
+              margin: '0 auto',
               padding: '0.75rem 1.5rem 1.15rem',
               overflowX: 'auto',
             }}
@@ -238,6 +242,7 @@ export default function Leaderboard() {
               </tbody>
             </table>
           </div>
+          </>
         )
       }}</Async>
     </>

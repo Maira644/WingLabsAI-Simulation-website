@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import Icon from './Icon'
 import { LANGUAGES } from '../config'
+import { CountUp } from './fx'
 
 export const Spinner = ({ label = 'Loading…' }) => (
   <div className="center-box" role="status"><div className="spinner" /><span className="muted">{label}</span></div>
@@ -22,7 +23,7 @@ export function Async({ state, children, label }) {
 
 export const ProgressBar = ({ value, tone }) => (
   <div className={`progress ${tone || ''}`} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
-    <div style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
+    <div style={{ width: `${Math.max(0, Math.min(100, value))}%` }}>{value > 0 && <i className="pb-plane" aria-hidden="true" />}</div>
   </div>
 )
 
@@ -36,7 +37,7 @@ export const PageHeader = ({ title, subtitle, action }) => (
 export const StatCard = ({ icon, label, value, tone }) => (
   <div className={`stat ${tone || ''}`}>
     <div className="stat-icon"><Icon name={icon} /></div>
-    <div><div className="stat-value">{value}</div><div className="muted small">{label}</div></div>
+    <div><div className="stat-value">{typeof value === 'number' ? <CountUp value={value} /> : value}</div><div className="muted small">{label}</div></div>
   </div>
 )
 

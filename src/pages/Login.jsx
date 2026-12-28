@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import GoogleButton from '../components/GoogleButton'
 import { useDocumentTitle } from '../hooks'
 import { FORGOT_PASSWORD_PATH, HOME_PATH, REGISTER_PATH } from '../config'
 
@@ -220,6 +221,11 @@ export default function Login() {
         <button className="btn btn-block login-submit" style={{ marginTop: '1.25rem' }} disabled={busy}>
           {busy ? 'Logging in…' : 'Log in'}
         </button>
+
+        <GoogleButton
+          onSuccess={() => navigate(location.state?.from || HOME_PATH, { replace: true })}
+          onError={setError}
+        />
 
         <p className="muted small" style={{ marginTop: '1rem', textAlign: 'center' }}>
           New here? <Link to={REGISTER_PATH}>Create an account</Link>

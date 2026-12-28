@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import Icon from './Icon'
+import Backdrop from './Backdrop'
+import { useGlobalTilt } from '../hooks3d'
 
 const NAV_GROUPS = [
   {
@@ -18,6 +20,7 @@ const NAV_GROUPS = [
       ['/projects', 'Project Lab', 'code'],
       ['/puzzle', 'Daily Puzzle', 'puzzle'],
       ['/time-travel', 'Time Travel', 'clock'],
+      ['/detective', 'Detective Mode', 'search'],
     ],
   },
   {
@@ -34,6 +37,7 @@ export default function Layout() {
   const { user, logout } = useAuth()
   const [open, setOpen] = useState(false)
   const { pathname } = useLocation()
+  useGlobalTilt()
 
   useEffect(() => setOpen(false), [pathname])
 
@@ -41,6 +45,7 @@ export default function Layout() {
 
   return (
     <div className="shell">
+      <Backdrop />
       <header className="topbar">
         <button className="icon-btn" aria-label="Menu" onClick={() => setOpen((o) => !o)}>
           <Icon name="menu" />

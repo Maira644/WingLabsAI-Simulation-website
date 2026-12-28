@@ -6,6 +6,7 @@ import { Async, ErrorBox, PageHeader, StatCard } from '../components/ui'
 import Icon from '../components/Icon'
 import { getProfileBadges } from '../badges'
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../config'
+import './profile.css'
 
 const BADGE_THEMES = {
   amber: {
@@ -169,71 +170,29 @@ export default function Profile() {
 
   const initial = (user.full_name || user.email || '?').trim().charAt(0).toUpperCase()
 
+  const badges = summary.data ? getProfileBadges(summary.data) : []
+  const unlockedPct = badges.length ? Math.round((badges.filter((b) => b.got).length / badges.length) * 100) : 0
+
   return (
     <>
       <PageHeader title="Profile" subtitle="Manage your account details, badges, and quiz activity." />
 
       <div className="stack" style={{ width: '100%', gap: '1.5rem' }}>
         {/* Identity banner */}
-        <div
-          className="card"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '1.1rem',
-            padding: '1.25rem 1.5rem',
-            background:
-              'linear-gradient(90deg, rgba(96, 165, 250, 0.14) 0%, rgba(245, 185, 66, 0.06) 55%, var(--card) 100%)',
-            borderColor: 'rgba(96, 165, 250, 0.32)',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-            <div
-              style={{
-                width: 54,
-                height: 54,
-                borderRadius: '50%',
-                background: 'linear-gradient(135deg, #2b7bff, #60a5fa)',
-                color: '#fff',
-                fontSize: '1.4rem',
-                fontWeight: 800,
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                boxShadow: '0 0 24px rgba(96, 165, 250, 0.35)',
-                flexShrink: 0,
-              }}
-            >
-              {initial}
-            </div>
-            <div>
-              <h2 style={{ margin: 0, fontSize: '1.28rem', lineHeight: 1.2 }}>{user.full_name}</h2>
-              <div className="muted small" style={{ marginTop: '.2rem' }}>{user.email}</div>
+        <div className="card pf-hero">
+          <div className="pf-avatar tilt-3d" style={{ '--p': `${unlockedPct}%` }} title={`${unlockedPct}% of badges unlocked`}>
+            <span>{initial}</span>
+          </div>
+          <div className="pf-who">
+            <h2>{user.full_name}</h2>
+            <div className="muted small">{user.email}</div>
+            <div className="pf-chips">
+              <span style={{ '--c': '#f5b942' }}><Icon name="star" size={13} /> {user.total_points} pts</span>
+              <span style={{ '--c': '#5fe0aa' }}><Icon name="trophy" size={13} /> {user.level_name}, level {user.difficulty_level}</span>
+              <span style={{ '--c': '#fb7185' }}><Icon name="flame" size={13} /> {user.current_streak}-day streak</span>
             </div>
           </div>
-
-          <div className="row" style={{ gap: '.55rem', flexWrap: 'wrap' }}>
-            <span
-              className="pill"
-              style={{
-                color: '#f5b942',
-                borderColor: 'rgba(245, 185, 66, 0.4)',
-                background: 'rgba(245, 185, 66, 0.1)',
-                fontWeight: 600,
-                fontSize: '.78rem',
-              }}
-            >
-              <Icon name="star" size={13} /> {user.total_points} pts
-            </span>
-            <span
-              className="pill green"
-              style={{ fontWeight: 600, fontSize: '.78rem' }}
-            >
-              <Icon name="trophy" size={13} /> {user.level_name} · Lvl {user.difficulty_level}
-            </span>
-          </div>
+          <div className="pf-score"><strong>{unlockedPct}%</strong>badges unlocked</div>
         </div>
 
         {/* Stat cards */}
@@ -244,7 +203,101 @@ export default function Profile() {
           <StatCard icon="trophy" label={`Level ${user.difficulty_level}`} value={user.level_name} tone="green" />
         </div>
 
-        {/* Edit profile + Badges side-by-side */}
+        {/* Badges */}
+          <div
+            className="card stack pf-badges"
+            style={{
+              gap: '1rem',
+              padding: '1.4rem',
+              borderColor: 'rgba(245, 185, 66, 0.22)',
+            }}
+          >
+            <div className="row row-between">
+              <h2 style={{ margin: 0, fontSize: '1.15rem' }}>Badges</h2>
+              <Async state={summary}>
+                {(s) => {
+                  const allBadges = getProfileBadges(s)
+                  const unlocked = allBadges.filter((badge) => badge.got).length
+                  return (
+                    <span
+                      className="pill"
+                      style={{
+                        fontSize: '.74rem',
+                        fontWeight: 600,
+                        color: '#f5b942',
+                        borderColor: 'rgba(245, 185, 66, 0.38)',
+                        background: 'rgba(245, 185, 66, 0.1)',
+                      }}
+                    >
+                      {unlocked}/{allBadges.length} Unlocked
+                    </span>
+                  )
+                }}
+              </Async>
+            </div>
+
+            <Async state={summary}>
+              {(s) => (
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+                    gap: '.75rem',
+                  }}
+                >
+                  {getProfileBadges(s).map(({ title, text, got, tone }) => {
+                    const theme = BADGE_THEMES[tone] || BADGE_THEMES.amber
+                    return (
+                      <div
+                        key={title}
+                        className={`tilt-3d badge-3d ${got ? 'got' : ''}`}
+                        style={{
+                          padding: '1rem .8rem',
+                          borderRadius: 12,
+                          textAlign: 'center',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          gap: '.45rem',
+                          background: got
+                            ? `linear-gradient(180deg, ${theme.bg} 0%, rgba(10, 14, 31, 0.55) 100%)`
+                            : 'rgba(255, 255, 255, 0.025)',
+                          border: got ? `1px solid ${theme.border}` : '1px solid rgba(255, 255, 255, 0.07)',
+                          opacity: got ? 1 : 0.58,
+                        }}
+                      >
+                        <div
+                          className="badge-coin"
+                          style={{
+                            width: 46,
+                            height: 46,
+                            borderRadius: '50%',
+                            background: got ? theme.bg : 'rgba(255, 255, 255, 0.06)',
+                            border: got ? `1px solid ${theme.border}` : '1px solid rgba(255, 255, 255, 0.1)',
+                            color: got ? theme.color : 'var(--muted)',
+                            boxShadow: got ? theme.glow : 'none',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <Icon name="award" size={22} />
+                        </div>
+                        <strong className="small" style={{ color: got ? '#eef1fb' : 'var(--muted)' }}>
+                          {title}
+                        </strong>
+                        <div className="muted" style={{ fontSize: '.74rem', lineHeight: 1.35 }}>
+                          {text}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </Async>
+          </div>
+
+        {/* Account settings */}
         <div
           style={{
             display: 'grid',
@@ -305,98 +358,6 @@ export default function Profile() {
               </button>
             </div>
           </form>
-
-          <div
-            className="card stack"
-            style={{
-              gap: '1rem',
-              padding: '1.4rem',
-              borderColor: 'rgba(245, 185, 66, 0.22)',
-            }}
-          >
-            <div className="row row-between">
-              <h2 style={{ margin: 0, fontSize: '1.15rem' }}>Badges</h2>
-              <Async state={summary}>
-                {(s) => {
-                  const allBadges = getProfileBadges(s)
-                  const unlocked = allBadges.filter((badge) => badge.got).length
-                  return (
-                    <span
-                      className="pill"
-                      style={{
-                        fontSize: '.74rem',
-                        fontWeight: 600,
-                        color: '#f5b942',
-                        borderColor: 'rgba(245, 185, 66, 0.38)',
-                        background: 'rgba(245, 185, 66, 0.1)',
-                      }}
-                    >
-                      {unlocked}/{allBadges.length} Unlocked
-                    </span>
-                  )
-                }}
-              </Async>
-            </div>
-
-            <Async state={summary}>
-              {(s) => (
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))',
-                    gap: '.75rem',
-                  }}
-                >
-                  {getProfileBadges(s).map(({ title, text, got, tone }) => {
-                    const theme = BADGE_THEMES[tone] || BADGE_THEMES.amber
-                    return (
-                      <div
-                        key={title}
-                        style={{
-                          padding: '1rem .8rem',
-                          borderRadius: 12,
-                          textAlign: 'center',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          alignItems: 'center',
-                          gap: '.45rem',
-                          background: got
-                            ? `linear-gradient(180deg, ${theme.bg} 0%, rgba(10, 14, 31, 0.55) 100%)`
-                            : 'rgba(255, 255, 255, 0.025)',
-                          border: got ? `1px solid ${theme.border}` : '1px solid rgba(255, 255, 255, 0.07)',
-                          opacity: got ? 1 : 0.58,
-                        }}
-                      >
-                        <div
-                          style={{
-                            width: 46,
-                            height: 46,
-                            borderRadius: '50%',
-                            background: got ? theme.bg : 'rgba(255, 255, 255, 0.06)',
-                            border: got ? `1px solid ${theme.border}` : '1px solid rgba(255, 255, 255, 0.1)',
-                            color: got ? theme.color : 'var(--muted)',
-                            boxShadow: got ? theme.glow : 'none',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                          }}
-                        >
-                          <Icon name="award" size={22} />
-                        </div>
-                        <strong className="small" style={{ color: got ? '#eef1fb' : 'var(--muted)' }}>
-                          {title}
-                        </strong>
-                        <div className="muted" style={{ fontSize: '.74rem', lineHeight: 1.35 }}>
-                          {text}
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
-            </Async>
-          </div>
-        </div>
 
         <form
           className="card stack"
@@ -463,6 +424,8 @@ export default function Profile() {
           </div>
         </form>
 
+        </div>
+
         {/* Quiz history */}
         <section className="stack" style={{ gap: '.85rem' }}>
           <h2 style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: '.55rem' }}>
@@ -477,7 +440,16 @@ export default function Profile() {
               if (rows.length === 0) {
                 return <p className="muted" style={{ margin: 0 }}>You have not taken a quiz yet.</p>
               }
+              const scores = [...rows].reverse().map((x) => (x.total ? Math.round((Number(x.score) / Number(x.total)) * 100) : 0))
               return (
+                <>
+                <div className="card pf-trend">
+                  <div><strong>{Math.round(scores.reduce((t, n) => t + n, 0) / scores.length)}%</strong>average of last {scores.length}</div>
+                  <div><strong>{Math.max(...scores)}%</strong>best score</div>
+                  <ol aria-label="Recent scores, oldest first">
+                    {scores.map((n, i) => <li key={i} style={{ '--h': `${Math.max(n, 6)}%`, '--i': i }} title={`${n}%`} />)}
+                  </ol>
+                </div>
                 <div
                   className="card"
                   style={{ overflowX: 'auto', padding: '0.75rem 1.35rem 1rem' }}
@@ -631,6 +603,7 @@ export default function Profile() {
                     </tbody>
                   </table>
                 </div>
+                </>
               )
             }}
           </Async>

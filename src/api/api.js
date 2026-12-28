@@ -1,4 +1,4 @@
-import { request, blobRequest, streamLines } from './client'
+import { ApiError, request, blobRequest, streamLines } from './client'
 import { AUTH_ENDPOINTS } from '../config'
 
 const post = (path, body, extra) => request(path, { method: 'POST', body, ...extra })
@@ -87,4 +87,12 @@ export const puzzle = {
   today: () => request('/puzzle/today'),
   guess: (guess) => post('/puzzle/guess', { guess }),
   stats: () => request('/puzzle/stats'),
+}
+
+export const detective = {
+  list: () => request('/detective/cases'),
+  get: (id) => request(`/detective/cases/${id}`),
+  create: (data) => post('/detective/cases', data),
+  answer: (caseId, suspectId, selectedIndex) =>
+    post(`/detective/cases/${caseId}/suspects/${suspectId}/answer`, { selected_index: selectedIndex }),
 }

@@ -2,7 +2,12 @@ import { useEffect, useState } from 'react'
 import { puzzle } from '../api/api'
 import { useAuth } from '../context/AuthContext'
 import { useAsync, useDocumentTitle } from '../hooks'
-import { Async, ErrorBox, PageHeader, StatCard } from '../components/ui'
+import { Async, ErrorBox } from '../components/ui'
+import { Confetti } from '../components/fx'
+import './puzzle.css'
+import './puzzle3d.css'
+import { Radar, Keyboard } from './PuzzleExtras'
+import LaunchBay from './PuzzleRocket'
 
 const pad = (n) => String(n).padStart(2, '0')
 const clock = (s) => {
@@ -121,25 +126,21 @@ const PaperPlaneArt = ({ color = '#60a5fa' }) => (
   </svg>
 )
 
-function Row({ letters, states, hint }) {
+function Row({ letters, states, hint, active, win }) {
   return (
-    <div className="tiles" style={{ flexWrap: 'nowrap', justifyContent: 'center', gap: '.4rem' }}>
-      {letters.map((l, i) => (
-        <div
-          key={i}
-          className={`tile ${states?.[i] || ''} ${hint ? 'hint' : ''}`}
-          style={{
-            flex: '1 1 0',
-            maxWidth: 48,
-            minWidth: 28,
-            height: 48,
-            fontSize: letters.length > 7 ? '1rem' : '1.25rem',
-            borderRadius: 10,
-          }}
-        >
-          {l || ''}
-        </div>
-      ))}
+    <div className={`dp-row ${win ? 'dp-win' : ''}`}>
+      {letters.map((l, i) => {
+        const filled = l && l !== '·'
+        return (
+          <div
+            key={i}
+            className={`dp-tile ${filled ? 'dp-filled' : ''} ${states?.[i] ? `dp-${states[i]}` : ''} ${hint ? 'dp-hint' : ''} ${active === i ? 'dp-cursor' : ''}`}
+            style={{ '--i': i }}
+          >
+            {filled ? l : ''}
+          </div>
+        )
+      })}
     </div>
   )
 }
@@ -271,6 +272,7 @@ function ResultModal({ p, stats, copied, onCopy, onClose }) {
           <Icons.Close />
         </button>
 
+        {won && <Confetti count={30} />}
         <div style={{ display: 'flex', justifyContent: 'center', color: won ? '#5fe0aa' : '#60a5fa' }}>
           <Icons.Plane size={28} />
         </div>
@@ -407,207 +409,91 @@ function Game({ initial, statsData, reloadStats, onOpenBrief }) {
   const rows = []
   for (let i = 0; i < p.max_guesses; i++) {
     const g = p.guesses[i]
-    if (g) rows.push(<Row key={i} letters={g.guess.split('')} states={g.letters} />)
-    else if (i === p.guesses.length && !over) rows.push(<Row key={i} letters={Array.from({ length: p.length }, (_, k) => guess[k] || '')} />)
+    if (g) rows.push(<Row key={i} letters={g.guess.split('')} states={g.letters} win={p.status === 'won' && i === p.guesses.length - 1} />)
+    else if (i === p.guesses.length && !over) rows.push(<Row key={i} letters={Array.from({ length: p.length }, (_, k) => guess[k] || '')} active={Math.min(guess.length, p.length - 1)} />)
     else rows.push(<Row key={i} letters={Array(p.length).fill('')} />)
   }
 
   return (
-    <div className="card stack" style={{ padding: '1.35rem', gap: '1.15rem' }}>
-      {/* Top bar matching screenshot */}
-      <div className="row row-between" style={{ gap: '.6rem', flexWrap: 'wrap' }}>
-        <div className="row" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
-          <span className="pill blue" style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', fontWeight: 700 }}>
-            <Icons.Hash />
-            Puzzle #{p.puzzle_number}
-          </span>
-          <span className="pill" style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
-            <Icons.Tag />
-            {p.category}
-          </span>
-          <span className="pill amber" style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', fontWeight: 600 }}>
-            <Icons.Sparkles />
-            {over ? `+${p.points_awarded} pts` : `Win for ${p.potential_points} pts`}
-          </span>
-        </div>
-
-        <button
-          type="button"
-          onClick={onOpenBrief}
-          className="pill"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '.4rem',
-            cursor: 'pointer',
-            color: '#7dd3fc',
-            borderColor: 'rgba(96, 165, 250, 0.35)',
-            background: 'rgba(43, 123, 255, 0.1)',
-            fontSize: '.74rem',
-            fontWeight: 700,
-            letterSpacing: '.06em',
-            padding: '.3rem .75rem',
-          }}
-        >
-          <Icons.Plane size={13} />
-          FLIGHT BRIEF
-        </button>
-      </div>
-
-      {/* Countdown banner once finished */}
-      {over && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '.45rem',
-            padding: '.6rem .95rem',
-            borderRadius: 12,
-            background: 'rgba(43, 123, 255, 0.08)',
-            border: '1px solid rgba(96, 165, 250, 0.25)',
-            fontSize: '.9rem',
-          }}
-        >
-          <span style={{ color: '#60a5fa', display: 'inline-flex' }}><Icons.Clock /></span>
-          <span className="muted">Next puzzle in</span>
-          <strong style={{ color: '#60a5fa', fontVariantNumeric: 'tabular-nums' }}>{clock(remaining)}</strong>
-        </div>
-      )}
-
-      {/* Word reveal box when over, or letters found while playing */}
-      {!over ? (
+    <div className="dp-game">
+      <header className="dp-panel dp-head">
         <div>
-          <div className="muted small" style={{ textAlign: 'center', marginBottom: '.45rem' }}>
-            Letters found so far
-          </div>
-          <Row letters={p.revealed.map((l) => l || '·')} hint />
-        </div>
-      ) : (
-        <div
-          style={{
-            padding: '1.1rem',
-            borderRadius: 14,
-            background: 'rgba(10, 14, 31, 0.5)',
-            border: '1px solid rgba(96, 165, 250, 0.22)',
-            textAlign: 'center',
-          }}
-        >
-          <div className="muted small" style={{ marginBottom: '.55rem', fontWeight: 500 }}>
-            {p.category}
-          </div>
-          <Row letters={(p.answer || '').toUpperCase().split('')} />
-          <div
-            className="small"
-            style={{
-              marginTop: '.65rem',
-              fontWeight: 600,
-              color: p.status === 'won' ? '#5fe0aa' : '#f5b942',
-            }}
-          >
-            {p.status === 'won'
-              ? `Solved in ${p.guesses.length}/${p.max_guesses} attempts!`
-              : `${p.max_guesses}/${p.max_guesses} attempts used, out of guesses`}
+          <h1>Daily Puzzle</h1>
+          <div className="dp-badges">
+            <span className="dp-badge">DAILY SORTIE #{p.puzzle_number}</span>
+            <span className="dp-badge dp-topic">{p.category}</span>
           </div>
         </div>
-      )}
+        <div className="dp-meter">
+          <strong>
+            {over ? `+${p.points_awarded} PTS` : `${p.potential_points} PTS ${p.guesses.length ? 'NOW' : 'MAX'}`}
+          </strong>
+          <div role="img" aria-label={`${p.max_guesses - p.guesses.length} of ${p.max_guesses} guesses left`}>
+            {Array.from({ length: p.max_guesses }, (_, i) => <i key={i} className={i < p.max_guesses - p.guesses.length ? 'on' : ''} />)}
+          </div>
+          <small>{over ? 'Mission complete' : 'Reward drops with each guess used'}</small>
+        </div>
+        <button type="button" className="dp-brief" onClick={onOpenBrief}>Flight brief</button>
+      </header>
 
-      {/* Flight Intel clues */}
-      {p.clues.length > 0 && (
-        <div className="stack" style={{ gap: '.55rem' }}>
-          <div className="row row-between" style={{ marginBottom: '.1rem' }}>
-            <strong style={{ fontSize: '.78rem', letterSpacing: '.09em', textTransform: 'uppercase' }}>
-              Flight Intel
-            </strong>
-            <span className="muted small">{p.clues.length}/{p.total_clues} unlocked</span>
-          </div>
-          {p.clues.map((c, i) => (
-            <div
-              key={i}
-              style={{
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: '.7rem',
-                padding: '.78rem .95rem',
-                borderRadius: 12,
-                background: 'rgba(13, 21, 44, 0.72)',
-                border: '1px solid rgba(96, 165, 250, 0.2)',
-                fontSize: '.91rem',
-                lineHeight: 1.5,
-              }}
-            >
-              <span style={{ color: '#60a5fa', marginTop: 2, display: 'inline-flex' }}>
-                <Icons.Plane size={15} />
-              </span>
-              <span>{i + 1}. {c}</span>
+      <section className="dp-panel dp-intel">
+        <h2>Flight Intel <span>{p.clues.length}/{p.total_clues}</span></h2>
+        {Array.from({ length: p.total_clues }, (_, i) => {
+          const clue = p.clues[i]
+          return (
+            <div key={i} className={`dp-channel ${clue ? 'open' : ''}`}>
+              <div>
+                <b>CH-{pad(i + 1)}</b>
+                <span className="dp-wave" aria-hidden="true"><i /><i /><i /><i /><i /></span>
+              </div>
+              <p>{clue || (over ? '[LOCKED]' : `[LOCKED] unlocks after ${i} wrong ${i === 1 ? 'guess' : 'guesses'}`)}</p>
             </div>
-          ))}
-        </div>
-      )}
+          )
+        })}
+        <Radar revealed={p.revealed} />
+      </section>
 
-      {/* Guesses grid */}
-      <div>
-        <div style={{ fontWeight: 700, fontSize: '.92rem', marginBottom: '.55rem' }}>
-          Your guesses
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '.4rem' }}>
-          {rows}
-        </div>
-      </div>
+      <main className="dp-panel dp-board">
+        <LaunchBay p={p} />
 
-      {error && <ErrorBox error={error} />}
+        <div className="dp-runway">
+          <small>{over ? `The word was (${p.category})` : 'Letters found so far'}</small>
+          <Row hint letters={over ? (p.answer || '').toUpperCase().split('') : p.revealed.map((l) => l || '·')} />
+        </div>
 
-      {!over ? (
-        <>
-          <form className="row" onSubmit={submit} style={{ flexWrap: 'nowrap', gap: '.6rem' }}>
-            <input
-              style={{
-                flex: 1,
-                minWidth: 0,
-                textTransform: 'uppercase',
-                letterSpacing: '.18em',
-                textAlign: 'center',
-                fontWeight: 600,
-              }}
-              maxLength={p.length}
-              value={guess}
-              autoFocus
-              placeholder={`${p.length} letters`}
-              onChange={(e) => setGuess(e.target.value.replace(/[^a-zA-Z]/g, ''))}
-              aria-label="Your guess"
+        <div className="dp-grid">{rows}</div>
+
+        {error && <ErrorBox error={error} />}
+
+        {!over ? (
+          <>
+            <form className="dp-entry" onSubmit={submit}>
+              <input
+                maxLength={p.length}
+                value={guess}
+                autoFocus
+                placeholder={`${p.length} letters`}
+                onChange={(e) => setGuess(e.target.value.replace(/[^a-zA-Z]/g, ''))}
+                aria-label="Your guess"
+              />
+              <button className="dp-go" disabled={busy || guess.length !== p.length}>Guess</button>
+            </form>
+            <Keyboard
+              guesses={p.guesses}
+              onType={(ch) => setGuess((g) => (g + ch).slice(0, p.length))}
+              onDelete={() => setGuess((g) => g.slice(0, -1))}
             />
-            <button className="btn" disabled={busy || guess.length !== p.length} style={{ flexShrink: 0 }}>
-              Guess
+            <p className="dp-note">{p.guesses_left} guesses left. Streak {p.current_streak}</p>
+          </>
+        ) : (
+          <div className="dp-entry dp-done">
+            <p className="dp-note">Next puzzle in <strong>{clock(remaining)}</strong></p>
+            <button type="button" className="dp-go" onClick={() => setShowModal(true)}>
+              <Icons.Share /> Result
             </button>
-          </form>
-          <p className="muted small" style={{ textAlign: 'center', margin: 0 }}>
-            {p.guesses_left} guesses left · Streak {p.current_streak}
-          </p>
-        </>
-      ) : (
-        <div
-          className="row row-between"
-          style={{
-            paddingTop: '.75rem',
-            borderTop: '1px solid rgba(255, 255, 255, 0.08)',
-          }}
-        >
-          <div className="small">
-            <div className="muted">Next puzzle in</div>
-            <strong style={{ color: '#60a5fa', fontSize: '1.1rem', fontVariantNumeric: 'tabular-nums' }}>
-              {clock(remaining)}
-            </strong>
           </div>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => setShowModal(true)}
-            style={{ borderRadius: 999, paddingLeft: '1.25rem', paddingRight: '1.25rem' }}
-          >
-            <Icons.Share /> Result
-          </button>
-        </div>
-      )}
+        )}
+      </main>
 
       {showModal && (
         <ResultModal
@@ -628,84 +514,48 @@ export default function Puzzle() {
   const stats = useAsync(() => puzzle.stats(), [])
   const [showBrief, setShowBrief] = useState(false)
 
+  const gauge = (label, code, value, fill, color) => (
+    <div className="dp-gauge" style={{ '--v': `${fill}%`, '--c': color }}>
+      <div><strong>{value}</strong></div>
+      <span>{label}</span>
+      <small>{code}</small>
+    </div>
+  )
+
   return (
-    <>
-      <PageHeader title="Daily Puzzle" subtitle="One word a day. Fewer guesses earn more points." />
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-          gap: '1.25rem',
-          maxWidth: 1320,
-          margin: '0 auto',
-          alignItems: 'start',
-        }}
-      >
-        <div className="async-slot puzzle-game-slot">
-          <Async state={today}>
-            {(p) => (
-              <Game
-                initial={p}
-                statsData={stats.data}
-                reloadStats={stats.reload}
-                onOpenBrief={() => setShowBrief(true)}
-              />
+    <div className="dp-page">
+      <div className="async-slot puzzle-game-slot dp-main">
+        <Async state={today}>
+          {(p) => (
+            <Game initial={p} statsData={stats.data} reloadStats={stats.reload} onOpenBrief={() => setShowBrief(true)} />
+          )}
+        </Async>
+      </div>
+
+      <aside className="dp-side">
+        <div className="async-slot puzzle-stats-slot">
+          <Async state={stats}>
+            {(s) => (
+              <div className="dp-panel dp-gauges">
+                {gauge('Played', 'SORTIES', s.played, 100, '#38bdf8')}
+                {gauge('Win rate', 'ACCURACY', `${s.win_rate}%`, s.win_rate, '#34d399')}
+                {gauge('Streak', 'CURRENT', s.current_streak, s.best_streak ? (s.current_streak / s.best_streak) * 100 : 0, '#fbbf24')}
+                {gauge('Best streak', 'RECORD', s.best_streak, 100, '#a78bfa')}
+              </div>
             )}
           </Async>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
-          <div className="async-slot puzzle-stats-slot">
-            <Async state={stats}>
-              {(s) => (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '.85rem' }}>
-                  <StatCard icon="puzzle" label="Played" value={s.played} />
-                  <StatCard icon="check" label="Win rate" value={`${s.win_rate}%`} tone="green" />
-                  <StatCard icon="flame" label="Streak" value={s.current_streak} tone="amber" />
-                  <StatCard icon="trophy" label="Best streak" value={s.best_streak} tone="purple" />
-                </div>
-              )}
-            </Async>
-          </div>
-
-          <div className="card stack" style={{ padding: '1.2rem 1.3rem', gap: '.85rem' }}>
-            <strong style={{ fontSize: '.95rem' }}>How to play</strong>
-            <div className="stack" style={{ gap: '.7rem' }}>
-              {[
-                [Icons.Puzzle, 'Every day there is one key term from the courses.'],
-                [Icons.Bulb, 'Each wrong guess unlocks a more obvious clue.'],
-                [Icons.Palette, 'Green = right place, Yellow = wrong place, Grey = not in word.'],
-                [Icons.Star, 'Fewer guesses earn higher points.'],
-                [Icons.Flame, 'Solving keeps your daily streak alive.'],
-              ].map(([IconComp, text], i) => (
-                <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: '.7rem' }}>
-                  <span
-                    style={{
-                      width: 28,
-                      height: 28,
-                      borderRadius: '50%',
-                      background: 'rgba(43, 123, 255, 0.14)',
-                      border: '1px solid rgba(96, 165, 250, 0.25)',
-                      color: '#60a5fa',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
-                    }}
-                  >
-                    <IconComp />
-                  </span>
-                  <span className="muted small" style={{ lineHeight: 1.45, paddingTop: '.2rem' }}>
-                    {text}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
+        <div className="dp-panel dp-rules">
+          <h2>How to play</h2>
+          {[['A', 'correct', 'Right spot'], ['B', 'present', 'Wrong spot'], ['C', 'absent', 'Not in word']].map(([l, state, text]) => (
+            <div key={l}><div className={`dp-tile dp-${state}`}>{l}</div>{text}</div>
+          ))}
+          <p>Guess the word. Each miss unlocks a clue. Fewer guesses earn more points.</p>
         </div>
-      </div>
+      </aside>
 
       {showBrief && <HowToPlayModal maxGuesses={today.data?.max_guesses} onClose={() => setShowBrief(false)} />}
-    </>
+    </div>
   )
 }

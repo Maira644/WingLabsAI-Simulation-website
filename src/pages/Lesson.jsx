@@ -6,6 +6,7 @@ import { useAsync, useDocumentTitle } from '../hooks'
 import { Async, ErrorBox, LanguageToggle, Spinner } from '../components/ui'
 import Markdown from '../components/Markdown'
 import Icon from '../components/Icon'
+import { ReadingProgress } from '../components/fx'
 import { DEFAULT_LANGUAGE, LANGUAGE_STORAGE_KEY } from '../config'
 
 const getLang = () => {
@@ -219,6 +220,13 @@ export default function Lesson() {
           {/* Toolbar */}
           <div className="row row-between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '.65rem' }}>
             <LanguageToggle value={language} onChange={changeLanguage} />
+            <Link
+              className="btn btn-small btn-ghost"
+              to={`/detective?course=${slug}&page=${pageId}`}
+              style={{ borderColor: 'rgba(245, 197, 66, 0.45)', color: '#f5c542' }}
+            >
+              <Icon name="search" size={15} /> Solve this lesson as a case
+            </Link>
             <span
               className="pill"
               style={{
@@ -278,7 +286,9 @@ export default function Lesson() {
           )}
 
           {/* Lesson Content Card */}
+          <ReadingProgress />
           <div
+            key={p.id}
             ref={bodyRef}
             className="lesson-body card"
             onMouseUp={captureSelection}

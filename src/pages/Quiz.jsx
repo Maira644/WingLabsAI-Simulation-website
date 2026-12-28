@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext'
 import { useDocumentTitle } from '../hooks'
 import { ErrorBox, PageHeader, ProgressBar, Spinner } from '../components/ui'
 import { QUIZ_QUESTION_COUNTS } from '../config'
+import { Confetti, CountUp } from '../components/fx'
 
 const TONES = {
   blue: {
@@ -86,7 +87,8 @@ export default function Quiz() {
             boxShadow: '0 10px 30px rgba(0, 0, 0, 0.25)',
           }}
         >
-          <div className={`score-ring ${tone}`}>{result.percent}%</div>
+          {result.percent >= 70 && <Confetti />}
+          <div className={`score-ring ${tone}`}><span><CountUp value={result.percent} />%</span></div>
           <h2>{result.score} of {result.total} correct</h2>
 
           <div className="row" style={{ justifyContent: 'center', gap: '.6rem' }}>

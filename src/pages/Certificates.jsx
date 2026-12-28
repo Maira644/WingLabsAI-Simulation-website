@@ -172,7 +172,7 @@ export default function Certificates() {
                 return (
                   <div
                     key={c.id}
-                    className="card"
+                    className="card tilt-3d cert-card"
                     style={{
                       display: 'flex',
                       alignItems: 'center',
@@ -187,6 +187,7 @@ export default function Certificates() {
                     {/* Left: Seal + Title + Metadata */}
                     <div style={{ display: 'flex', alignItems: 'center', gap: '1.1rem', minWidth: 260 }}>
                       <div
+                        className="cert-seal"
                         style={{
                           width: 48,
                           height: 48,

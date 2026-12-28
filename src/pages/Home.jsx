@@ -1,103 +1,128 @@
-import { Link } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { progress } from '../api/api'
 import { useAuth } from '../context/AuthContext'
 import { useAsync, useDocumentTitle } from '../hooks'
-import { Async, PageHeader, ProgressBar, StatCard } from '../components/ui'
+import { Async, ProgressBar } from '../components/ui'
+import { CountUp } from '../components/fx'
+import Icon from '../components/Icon'
+import './home.css'
 
-const TONES = {
-  blue: {
-    color: '#60a5fa',
-    bg: 'rgba(96, 165, 250, 0.14)',
-    border: 'rgba(96, 165, 250, 0.35)',
-    top: 'rgba(96, 165, 250, 0.75)',
-    soft: 'rgba(96, 165, 250, 0.07)',
-  },
-  green: {
-    color: '#5fe0aa',
-    bg: 'rgba(31, 169, 113, 0.14)',
-    border: 'rgba(31, 169, 113, 0.35)',
-    top: 'rgba(95, 224, 170, 0.75)',
-    soft: 'rgba(31, 169, 113, 0.07)',
-  },
-  amber: {
-    color: '#f5b942',
-    bg: 'rgba(245, 185, 66, 0.14)',
-    border: 'rgba(245, 185, 66, 0.35)',
-    top: 'rgba(245, 185, 66, 0.75)',
-    soft: 'rgba(245, 185, 66, 0.07)',
-  },
-  coral: {
-    color: '#fb7185',
-    bg: 'rgba(251, 113, 133, 0.14)',
-    border: 'rgba(251, 113, 133, 0.35)',
-    top: 'rgba(251, 113, 133, 0.75)',
-    soft: 'rgba(251, 113, 133, 0.07)',
-  },
+const greeting = () => {
+  const h = new Date().getHours()
+  return h < 5 ? 'Late night session' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
 }
 
-const QUICK_LINKS = [
-  {
-    to: '/puzzle',
-    title: 'Daily Puzzle',
-    text: 'One word a day. Win to earn points.',
-    tone: TONES.amber,
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M19.439 7.85c-.049.322.059.648.289.878l1.568 1.568c.47.47.706 1.087.706 1.704s-.235 1.233-.706 1.704l-1.611 1.611a.98.98 0 0 1-.837.276c-.47-.07-.802-.48-.968-.925a2.501 2.501 0 1 0-3.214 3.214c.446.166.855.497.925.968a.979.979 0 0 1-.276.837l-1.61 1.61a2.404 2.404 0 0 1-1.705.707 2.402 2.402 0 0 1-1.704-.706l-1.568-1.568a1.026 1.026 0 0 0-.877-.29c-.493.074-.84.504-1.02.968a2.5 2.5 0 1 1-3.237-3.237c.464-.18.894-.527.967-1.02a1.026 1.026 0 0 0-.289-.877l-1.568-1.568A2.402 2.402 0 0 1 1.998 12c0-.617.236-1.234.706-1.704L4.23 8.77c.24-.24.581-.353.917-.303.515.077.877.528 1.073 1.01a2.5 2.5 0 1 0 3.259-3.259c-.482-.196-.933-.558-1.01-1.073-.05-.336.062-.676.303-.917l1.525-1.525A2.402 2.402 0 0 1 12 1.998c.617 0 1.234.236 1.704.706l1.568 1.568c.23.23.556.338.877.29.493-.074.84-.504 1.02-.968a2.5 2.5 0 1 1 3.237 3.237c-.464.18-.894.527-.967 1.02Z" />
-      </svg>
-    ),
-  },
-  {
-    to: '/study-lab',
-    title: 'AI Study Lab',
-    text: 'Tutor, flashcards, concept maps and more.',
-    tone: TONES.blue,
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2" />
-        <path d="M8.5 2h7" />
-        <path d="M7 16h10" />
-      </svg>
-    ),
-  },
-  {
-    to: '/time-travel',
-    title: 'Time Travel',
-    text: 'Investigate a past incident and prevent it.',
-    tone: TONES.coral,
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="12" cy="12" r="10" />
-        <polyline points="12 6 12 12 16 14" />
-      </svg>
-    ),
-  },
+const BOARD = [
+  { to: '/puzzle', title: 'Daily Puzzle', text: 'One word a day. Win to earn points.', icon: 'puzzle' },
+  { to: '/study-lab', title: 'AI Study Lab', text: 'Tutor, flashcards, concept maps and more.', icon: 'flask' },
+  { to: '/projects', title: 'Project Lab', text: 'Practise by building projects.', icon: 'code' },
 ]
 
-function ActivityStrip({ days }) {
+// Each course is a runway. The plane waits as far along it as you have read.
+function Airfield({ courses }) {
+  const navigate = useNavigate()
+  const first = courses.findIndex((c) => !c.is_completed)
+  const [sel, setSel] = useState(Math.max(0, first))
+  const [flying, setFlying] = useState(false)
+  const c = courses[sel]
+
+  if (!c) return <p className="hm-panel">No courses yet. <Link to="/courses">Browse courses</Link></p>
+
+  const takeOff = (i) => {
+    setSel(i)
+    const go = () => navigate(`/courses/${courses[i].slug}`)
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return go()
+    setFlying(true)
+    setTimeout(go, 1500)
+  }
+
+  return (
+    <section className="hm-field">
+      <div
+        className="hm-view"
+        onPointerMove={(e) => {
+          const r = e.currentTarget.getBoundingClientRect()
+          e.currentTarget.style.setProperty('--p', ((e.clientX - r.left) / r.width - 0.5).toFixed(3))
+        }}
+        onPointerLeave={(e) => e.currentTarget.style.setProperty('--p', 0)}
+      >
+        <i className="hm-stars" />
+        <i className="hm-sun" />
+        <i className="hm-cloud c1" />
+        <i className="hm-cloud c2" />
+        <div className="hm-ground">
+          {courses.map((r, i) => (
+            <button
+              key={r.course_id} className={`hm-runway ${i === sel ? 'on' : ''}`}
+              aria-label={`Select ${r.title}`} aria-pressed={i === sel}
+              disabled={flying} onClick={() => setSel(i)}
+            >
+              <span style={{ height: `${r.progress_percent}%` }} />
+              <b>{i + 1}</b>
+            </button>
+          ))}
+          <div
+            className={`hm-craft ${flying ? 'fly' : ''}`} aria-hidden="true"
+            style={{ left: `${((sel + 0.5) / courses.length) * 100}%`, bottom: `${8 + c.progress_percent * 0.55}%` }}
+          >
+            <svg viewBox="0 0 100 100">
+              <path d="M50 2C56 8 56 20 56 34L98 60V70L56 58V78L70 90V96L50 90L30 96V90L44 78V58L2 70V60L44 34C44 20 44 8 50 2Z" />
+            </svg>
+          </div>
+        </div>
+      </div>
+      <div className="hm-courses">
+        {courses.map((r, i) => (
+          <article
+            key={r.course_id} className={`hm-course ${i === sel ? 'on' : ''}`}
+            style={{ '--c': ['#f5c542', '#38bdf8', '#34d399', '#a78bfa', '#fb7185'][i % 5] }}
+            onPointerEnter={() => !flying && setSel(i)} onFocus={() => !flying && setSel(i)}
+          >
+            <b>Runway {i + 1}</b>
+            <h3>{r.title}</h3>
+            <p>{r.is_completed ? 'Completed' : `${r.completed_pages} of ${r.total_pages} pages read`}</p>
+            <ProgressBar value={r.progress_percent} tone={r.is_completed ? 'green' : ''} />
+            <button className="btn btn-small" onClick={() => takeOff(i)} disabled={flying}>
+              {flying && i === sel ? 'Taking off' : r.is_completed ? 'Fly again' : r.completed_pages ? 'Resume flight' : 'Take off'}
+            </button>
+          </article>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+// 30 days of points as columns. Tap or focus a column to read it.
+function Skyline({ days }) {
   const byDay = Object.fromEntries(days.map((d) => [d.day, d.points]))
-  const cells = Array.from({ length: 30 }, (_, i) => {
+  const list = Array.from({ length: 30 }, (_, i) => {
     const d = new Date()
     d.setDate(d.getDate() - (29 - i))
     const key = d.toISOString().slice(0, 10)
-    const p = byDay[key] || 0
-    return <i key={key} className={p > 6 ? 'l3' : p > 2 ? 'l2' : p > 0 ? 'l1' : ''} title={`${key}: ${p} points`} />
+    return { key, points: byDay[key] || 0 }
   })
+  const max = Math.max(1, ...list.map((d) => d.points))
+  const [pick, setPick] = useState(29)
   return (
-    <div>
-      <div className="week">{cells}</div>
-      <div
-        className="row small muted"
-        style={{ marginTop: '.75rem', gap: '.4rem', fontSize: '.75rem' }}
-      >
-        <span>Less</span>
-        <i style={{ width: 12, height: 12, borderRadius: 3, background: 'var(--line)', display: 'inline-block' }} />
-        <i style={{ width: 12, height: 12, borderRadius: 3, background: '#2b7bff66', display: 'inline-block' }} />
-        <i style={{ width: 12, height: 12, borderRadius: 3, background: '#2b7bffaa', display: 'inline-block' }} />
-        <i style={{ width: 12, height: 12, borderRadius: 3, background: 'var(--blue)', display: 'inline-block' }} />
-        <span>More</span>
+    <>
+      <div className="hm-totals">
+        <p><strong>{list.reduce((sum, d) => sum + d.points, 0)}</strong> points this month</p>
+        <p><strong>{list.filter((d) => d.points > 0).length}</strong> active days</p>
       </div>
-    </div>
+      <p className="muted small" aria-live="polite">{list[pick].key}: {list[pick].points} points</p>
+      <div className="hm-sky">
+        {list.map((d, i) => (
+          <button
+            key={d.key} aria-label={`${d.key}: ${d.points} points`}
+            className={`${d.points ? 'lit' : ''} ${i === pick ? 'on' : ''}`}
+            style={{ height: `${8 + (d.points / max) * 92}%` }}
+            onClick={() => setPick(i)} onMouseEnter={() => setPick(i)} onFocus={() => setPick(i)}
+          />
+        ))}
+      </div>
+      {!list[29].points && <p className="hm-nudge">No points yet today. <Link to="/puzzle">Play the daily puzzle</Link></p>}
+    </>
   )
 }
 
@@ -107,127 +132,51 @@ export default function Home() {
   const summary = useAsync(() => progress.summary(), [])
   const activity = useAsync(() => progress.activity(30), [])
 
+  const s = summary.data
+  const stats = [
+    ['flame', 'Day streak', s?.current_streak ?? user.current_streak],
+    ['star', 'Points', s?.total_points ?? user.total_points],
+    ['book', 'Pages read', s?.pages_read],
+    ['trophy', s ? `Level ${s.difficulty_level}` : 'Level', s?.level_name ?? user.level_name],
+  ]
+
   return (
-    <>
-      <PageHeader
-        title={`Hello, ${user.full_name.split(' ')[0]}`}
-        subtitle={
-          user.active_today
-            ? 'You have kept your streak alive today.'
-            : 'Read a lesson today to keep your streak going.'
-        }
-      />
-      <Async state={summary}>{(s) => (
-        <div className="stack">
-          <div className="grid grid-4">
-            <StatCard icon="star" label="Points" value={s.total_points} tone="amber" />
-            <StatCard icon="flame" label="Day streak" value={s.current_streak} tone="amber" />
-            <StatCard icon="trophy" label={`Level ${s.difficulty_level}`} value={s.level_name} tone="purple" />
-            <StatCard icon="book" label="Pages read" value={s.pages_read} tone="green" />
-          </div>
-
-          <div
-            className="card"
-            style={{
-              borderColor: TONES.amber.border,
-              borderTop: `2px solid ${TONES.amber.top}`,
-              background: `linear-gradient(180deg, ${TONES.amber.soft} 0%, var(--card) 42%)`,
-            }}
-          >
-            <div className="row row-between" style={{ marginBottom: '1rem' }}>
-              <h2 style={{ margin: 0 }}>My courses</h2>
-              <Link to="/courses" className="small" style={{ color: TONES.amber.color, fontWeight: 600 }}>
-                See all →
-              </Link>
-            </div>
-            {s.courses.length === 0 && <p className="muted">No courses yet.</p>}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '.75rem' }}>
-              {s.courses.map((c) => {
-                const t = c.is_completed ? TONES.green : TONES.amber
-                return (
-                  <Link
-                    key={c.course_id}
-                    to={`/courses/${c.slug}`}
-                    className="card-link"
-                    style={{
-                      padding: '.9rem 1.1rem',
-                      borderRadius: '12px',
-                      background: `linear-gradient(90deg, ${t.soft} 0%, var(--bg-2) 60%)`,
-                      border: `1px solid ${t.border}`,
-                      borderLeft: `3px solid ${t.color}`,
-                    }}
-                  >
-                    <div className="row row-between small" style={{ marginBottom: '.45rem' }}>
-                      <strong style={{ fontSize: '.95rem' }}>{c.title}</strong>
-                      <span style={{ color: t.color, fontWeight: 600 }}>
-                        {c.completed_pages}/{c.total_pages} pages
-                      </span>
-                    </div>
-                    <ProgressBar value={c.progress_percent} tone={c.is_completed ? 'green' : ''} />
-                  </Link>
-                )
-              })}
-            </div>
-          </div>
-
-          <div
-            className="card"
-            style={{
-              borderColor: TONES.blue.border,
-              borderTop: `2px solid ${TONES.blue.top}`,
-              background: `linear-gradient(180deg, ${TONES.blue.soft} 0%, var(--card) 42%)`,
-            }}
-          >
-            <div className="row row-between" style={{ marginBottom: '.75rem' }}>
-              <h2 style={{ margin: 0 }}>Last 30 days</h2>
-              <span className="pill blue" style={{ fontSize: '.74rem', fontWeight: 600 }}>
-                Daily learning activity
-              </span>
-            </div>
-            <Async state={activity}>{(d) => <ActivityStrip days={d} />}</Async>
-          </div>
-
-          <div className="grid grid-3">
-            {QUICK_LINKS.map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                className="card card-link"
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '.75rem',
-                  borderColor: item.tone.border,
-                  borderTop: `2px solid ${item.tone.top}`,
-                  background: `linear-gradient(180deg, ${item.tone.bg} 0%, var(--card) 48%)`,
-                }}
-              >
-                <span
-                  style={{
-                    width: 38,
-                    height: 38,
-                    borderRadius: 10,
-                    background: item.tone.bg,
-                    border: `1px solid ${item.tone.border}`,
-                    color: item.tone.color,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  {item.icon}
-                </span>
-                <div>
-                  <h3 style={{ margin: '0 0 .3rem', color: '#f8fafc' }}>{item.title}</h3>
-                  <p className="muted small" style={{ marginBottom: 0 }}>
-                    {item.text}
-                  </p>
-                </div>
-              </Link>
-            ))}
-          </div>
+    <div className="hm">
+      <header className="hm-head">
+        <div>
+          <h1>{greeting()}, <span>{(user.full_name || 'there').split(' ')[0]}</span></h1>
+          <p>{user.active_today ? 'Your streak is safe. Pick a runway.' : 'Pick a runway and keep your streak going.'}</p>
         </div>
-      )}</Async>
-    </>
+        <i className="hm-route" aria-hidden="true"><Icon name="arrowRight" size={16} /></i>
+        <dl className="hm-stats">
+          {stats.map(([icon, label, value]) => (
+            <div key={icon} className={`tilt-3d hm-${icon}`}>
+              <dt><i><Icon name={icon} size={22} /></i>{label}</dt>
+              <dd>{typeof value === 'number' ? <CountUp value={value} /> : value ?? '–'}</dd>
+            </div>
+          ))}
+        </dl>
+      </header>
+
+      <Async state={summary}>{(d) => <Airfield courses={d.courses} />}</Async>
+
+      <div className="hm-split">
+        <section className="hm-panel hm-departures">
+          <h2>Departures</h2>
+          {BOARD.map((b) => (
+            <Link key={b.to} to={b.to} className="hm-flight">
+              <i><Icon name={b.icon} size={22} /></i>
+              <strong>{b.title}</strong>
+              <span className="hm-info">{b.text}</span>
+              <em aria-hidden="true">Open <Icon name="arrowRight" size={15} /></em>
+            </Link>
+          ))}
+        </section>
+        <section className="hm-panel">
+          <h2>Last 30 days</h2>
+          <Async state={activity}>{(d) => <Skyline days={d} />}</Async>
+        </section>
+      </div>
+    </div>
   )
 }

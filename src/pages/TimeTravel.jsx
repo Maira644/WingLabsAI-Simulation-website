@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { timeTravel } from '../api/api'
 import { useAuth } from '../context/AuthContext'
 import { useAsync, useDocumentTitle } from '../hooks'
@@ -6,6 +7,8 @@ import { Async, ErrorBox, LanguageToggle, PageHeader } from '../components/ui'
 import Markdown from '../components/Markdown'
 import Icon from '../components/Icon'
 import { DEFAULT_LANGUAGE, TIME_TRAVEL_ANSWER_CHARACTER_LIMIT } from '../config'
+import { Confetti, CountUp, YearDigits } from '../components/fx'
+import './timetravel.css'
 
 const iconProps = (size = 15) => ({
   width: size,
@@ -302,110 +305,240 @@ function ScenarioDiagram({ scenarioId = '', title = '', story = '', weather = ''
   )
 }
 
-function Result({ r }) {
+const NOW = new Date().getFullYear()
+const JUMP_MS = 3200
+const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+const PinIcon = ({ on }) => (
+  <svg {...iconProps(15)} fill={on ? 'currentColor' : 'none'}>
+    <path d="M12 17v5" />
+    <path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z" />
+  </svg>
+)
+
+const weatherKind = (text = '') => {
+  const s = String(text).toLowerCase()
+  if (/(snow|ice|icing|frost|freez|sleet|hail)/.test(s)) return 'snow'
+  if (/(rain|storm|thunder|shower|drizzle)/.test(s)) return 'rain'
+  if (/(fog|mist|haze|low visib|overcast|cloud)/.test(s)) return 'fog'
+  if (/(wind|gust|gale|breez|crosswind|turbul)/.test(s)) return 'wind'
+  return 'clear'
+}
+
+/* ------------------------------------------------------------------ the time jump */
+
+// Full-screen trip through a time tunnel. While the case is still being fetched it "calibrates"
+// (flickering years); as soon as the destination year is known it counts down to it.
+function TimeJump({ from, to, mode = 'go', title = '', onDone }) {
+  const [shown, setShown] = useState(from)
+  const [phase, setPhase] = useState('charging')
+  const doneRef = useRef(onDone)
+  doneRef.current = onDone
+  const finished = useRef(false)
+  const reduce = useMemo(() => reducedMotion(), [])
+
+  const finish = () => {
+    if (finished.current) return
+    finished.current = true
+    doneRef.current?.()
+  }
+
+  useEffect(() => {
+    if (to != null) return undefined
+    const t = setInterval(() => setShown(from - Math.floor(Math.random() * 90)), 90)
+    return () => clearInterval(t)
+  }, [to, from])
+
+  useEffect(() => {
+    if (to == null) return undefined
+    if (reduce) {
+      setShown(to); setPhase('arrived')
+      const t = setTimeout(finish, 800)
+      return () => clearTimeout(t)
+    }
+    setPhase('jumping')
+    const t0 = performance.now()
+    let raf = 0
+    let timer = 0
+    const tick = (now) => {
+      const k = Math.max(0, Math.min(1, (now - t0) / JUMP_MS))
+      const e = k < 0.5 ? 4 * k * k * k : 1 - ((-2 * k + 2) ** 3) / 2
+      setShown(Math.round(from + (to - from) * e))
+      if (k < 1) raf = requestAnimationFrame(tick)
+      else { setPhase('arrived'); timer = setTimeout(finish, 1200) }
+    }
+    raf = requestAnimationFrame(tick)
+    return () => { cancelAnimationFrame(raf); clearTimeout(timer) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [to, from, reduce])
+
+  useEffect(() => {
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKey = (e) => { if (e.key === 'Escape' && to != null) finish() }
+    window.addEventListener('keydown', onKey)
+    return () => { document.body.style.overflow = prev; window.removeEventListener('keydown', onKey) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [to])
+
+  const span = to == null ? 0 : from - to
+  const progress = span === 0 ? 1 : Math.max(0, Math.min(1, (from - shown) / span))
+  const label = mode === 'return'
+    ? (phase === 'arrived' ? 'Welcome back' : 'Returning to the present')
+    : phase === 'charging' ? 'Calibrating temporal coordinates…'
+      : phase === 'jumping' ? 'Travelling back through time'
+        : 'You have arrived'
+
+  return createPortal(
+    <div
+      className={`tj tj-${phase} ${mode === 'return' ? 'tj-return' : ''}`}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Time jump"
+      onClick={() => { if (to != null) finish() }}
+    >
+      <div className="tj-rays" />
+      <div className="tj-tunnel" aria-hidden="true">
+        {Array.from({ length: 8 }, (_, i) => <i key={i} style={{ '--i': i }} />)}
+      </div>
+      <div className="tj-core">
+        <div className="tj-label">{label}</div>
+        <div className="tj-year" aria-live="off">{shown}</div>
+        <div className="tj-dest">{phase === 'arrived' && mode !== 'return' ? title : phase === 'charging' ? 'Locking destination…' : '\u00a0'}</div>
+      </div>
+      <div className="tj-track" aria-hidden="true">
+        <span>{mode === 'return' ? from : NOW}</span>
+        <div><i style={{ width: `${progress * 100}%` }}><b><Icons.Plane size={16} /></b></i></div>
+        <span>{mode === 'return' ? NOW : (to ?? '????')}</span>
+      </div>
+      {to != null && <div className="tj-skip">Click anywhere to skip</div>}
+      <div className="tj-flash" />
+    </div>,
+    document.body,
+  )
+}
+
+/* ------------------------------------------------------------------ the case */
+
+function Weather({ text }) {
+  const kind = weatherKind(text)
+  return (
+    <div className={`ttv-wx ${kind}`}>
+      <div className="ttv-wx-fx" aria-hidden="true">
+        {Array.from({ length: 18 }, (_, i) => <i key={i} style={{ '--i': i }} />)}
+      </div>
+      <span className="ttv-wx-ico" aria-hidden="true"><Icons.Cloud /></span>
+      <span><strong>Weather:</strong> {text}</span>
+    </div>
+  )
+}
+
+function Bar({ pct, safe }) {
+  const [w, setW] = useState(0)
+  useEffect(() => {
+    const t = setTimeout(() => setW(pct), 250)
+    return () => clearTimeout(t)
+  }, [pct])
+  return <div className="ttv-bar"><i className={safe ? 'ok' : ''} style={{ width: `${w}%` }} /></div>
+}
+
+// A dial that swings to the score. Red, amber and green zones, like an old cockpit instrument.
+const polar = (f, r) => {
+  const a = Math.PI * (1 - f)
+  return [100 + r * Math.cos(a), 100 - r * Math.sin(a)]
+}
+const arc = (f1, f2, r = 80) => {
+  const [x1, y1] = polar(f1, r)
+  const [x2, y2] = polar(f2, r)
+  return `M${x1.toFixed(2)} ${y1.toFixed(2)} A${r} ${r} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`
+}
+function Gauge({ score }) {
+  const [v, setV] = useState(0)
+  useEffect(() => {
+    const t = setTimeout(() => setV(Math.max(0, Math.min(100, Number(score) || 0))), 200)
+    return () => clearTimeout(t)
+  }, [score])
+  return (
+    <div className="ttv-gauge-wrap">
+      <svg viewBox="0 0 200 118" className="ttv-gauge" role="img" aria-label={`Score ${score} out of 100`}>
+        <path d={arc(0, 1, 88)} fill="none" stroke="rgba(255,255,255,.08)" strokeWidth="2" />
+        <path d={arc(0, 0.4)} fill="none" stroke="#e5484d" strokeWidth="12" strokeLinecap="butt" />
+        <path d={arc(0.4, 0.7)} fill="none" stroke="#f59e0b" strokeWidth="12" />
+        <path d={arc(0.7, 1)} fill="none" stroke="#1fa971" strokeWidth="12" />
+        {Array.from({ length: 11 }, (_, i) => {
+          const [x1, y1] = polar(i / 10, 68)
+          const [x2, y2] = polar(i / 10, 62)
+          return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke="rgba(255,255,255,.5)" strokeWidth="1.5" />
+        })}
+        <g className="ttv-needle" style={{ transform: `rotate(${-90 + v * 1.8}deg)` }}>
+          <polygon points="97,100 103,100 100,28" fill="#f8fafc" />
+        </g>
+        <circle cx="100" cy="100" r="8" fill="#0d1329" stroke="#f5b942" strokeWidth="3" />
+      </svg>
+      <div className="ttv-gauge-score"><CountUp value={score} /><small>/100</small></div>
+    </div>
+  )
+}
+
+function Result({ r, year }) {
   const safe = !!r.accident_prevented
   return (
-    <div
-      className="card stack"
-      style={{
-        borderColor: safe ? 'rgba(31, 169, 113, 0.55)' : 'rgba(59, 130, 246, 0.45)',
-        background: safe
-          ? 'linear-gradient(180deg, rgba(31, 169, 113, 0.08) 0%, var(--card) 100%)'
-          : 'linear-gradient(180deg, rgba(59, 130, 246, 0.08) 0%, var(--card) 100%)',
-      }}
-    >
-      <div className="row row-between">
-        <h3 style={{ margin: 0 }}>Attempt {r.attempt_number}: {r.score}/100</h3>
-        <span
-          className={`pill ${safe ? 'green' : 'blue'}`}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}
-        >
-          {safe && <Icons.Check />}
-          {safe ? 'Accident prevented' : 'Not yet safe'}
-        </span>
+    <section className={`card ttv-result ${safe ? 'safe' : 'unsafe'}`}>
+      {safe && <Confetti count={34} />}
+      <div className="ttv-result-head">
+        <h3>Attempt {r.attempt_number}</h3>
+        <span className={`ttv-verdict ${safe ? 'safe' : 'unsafe'}`}>{safe ? 'TIMELINE ALTERED' : 'TIMELINE UNCHANGED'}</span>
       </div>
 
-      <div className="grid grid-3" style={{ gap: '.85rem' }}>
-        {[
-          ['Cause', r.cause_score, 40],
-          ['Solutions', r.solution_score, 40],
-          ['Reasoning', r.reasoning_score, 20],
-        ].map(([l, v, max]) => {
-          const pct = Math.max(0, Math.min(100, (Number(v) / max) * 100))
-          return (
-            <div
-              key={l}
-              style={{
-                padding: '.75rem .9rem',
-                borderRadius: 12,
-                background: 'rgba(10, 14, 31, 0.45)',
-                border: '1px solid var(--line)',
-              }}
-            >
-              <div className="row row-between small" style={{ marginBottom: '.35rem' }}>
-                <span className="muted">{l}</span>
-                <strong>{v}/{max}</strong>
+      <div className="ttv-result-grid">
+        <Gauge score={r.score} />
+        <div className="ttv-subs">
+          {[
+            ['Cause', r.cause_score, 40],
+            ['Solutions', r.solution_score, 40],
+            ['Reasoning', r.reasoning_score, 20],
+          ].map(([l, v, max]) => {
+            const pct = Math.max(0, Math.min(100, (Number(v) / max) * 100))
+            return (
+              <div key={l} className="ttv-sub">
+                <div className="row row-between small"><span className="muted">{l}</span><strong>{v}/{max}</strong></div>
+                <Bar pct={pct} safe={safe} />
               </div>
-              <div
-                style={{
-                  height: 6,
-                  borderRadius: 999,
-                  background: 'rgba(255, 255, 255, 0.08)',
-                  overflow: 'hidden',
-                }}
-              >
-                <div
-                  style={{
-                    width: `${pct}%`,
-                    height: '100%',
-                    borderRadius: 999,
-                    background: safe
-                      ? 'linear-gradient(90deg, #1fa971, #5fe0aa)'
-                      : 'linear-gradient(90deg, #2b7bff, #60a5fa)',
-                    transition: 'width .4s ease',
-                  }}
-                />
-              </div>
-            </div>
-          )
-        })}
+            )
+          })}
+        </div>
       </div>
+
+      {safe && (
+        <div className="ttv-news">
+          <div className="ttv-news-top"><span>THE DAILY SKY</span><span>SPECIAL EDITION · {year}</span></div>
+          <div className="ttv-news-head">DISASTER AVERTED!</div>
+          <div className="ttv-news-sub">Mystery traveller's quick thinking saves the flight</div>
+        </div>
+      )}
 
       <div style={{ textAlign: 'left' }}>
         <Markdown>{r.feedback}</Markdown>
       </div>
 
       {r.missed_points?.length > 0 && (
-        <div
-          style={{
-            padding: '.9rem 1.1rem',
-            borderRadius: 12,
-            background: 'rgba(245, 185, 66, 0.08)',
-            border: '1px solid rgba(245, 185, 66, 0.28)',
-          }}
-        >
-          <strong style={{ display: 'block', marginBottom: '.4rem', color: '#f5b942' }}>What you missed</strong>
-          <ul style={{ margin: 0, paddingLeft: '1.2rem', lineHeight: 1.6 }}>
-            {r.missed_points.map((m, i) => <li key={i}>{m}</li>)}
-          </ul>
+        <div className="ttv-missed">
+          <strong>What you missed</strong>
+          <ul>{r.missed_points.map((m, i) => <li key={i}>{m}</li>)}</ul>
         </div>
       )}
 
       {r.session_finished && (
-        <div className="alert alert-info" style={{ display: 'block', margin: 0, padding: '1rem 1.15rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '.45rem', marginBottom: '.35rem', color: '#7dd3fc' }}>
-            <Icons.Info />
-            <strong style={{ color: '#e6f0ff' }}>What really happened</strong>
-          </div>
-          <p style={{ margin: 0 }}>{r.actual_cause}</p>
+        <div className="ttv-declassified">
+          <span className="ttv-declassified-stamp">DECLASSIFIED</span>
+          <div className="ttv-declassified-title"><Icons.Info /> What really happened</div>
+          <p>{r.actual_cause}</p>
           {r.recommended_solutions?.length > 0 && (
-            <ul style={{ margin: '.65rem 0 0', paddingLeft: '1.2rem', lineHeight: 1.6 }}>
-              {r.recommended_solutions.map((s, i) => <li key={i}>{s}</li>)}
-            </ul>
+            <ul>{r.recommended_solutions.map((s, i) => <li key={i}>{s}</li>)}</ul>
           )}
         </div>
       )}
-    </div>
+    </section>
   )
 }
 
@@ -421,9 +554,16 @@ function Case({ session, onDone }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [recording, setRecording] = useState(false)
+  const [pinned, setPinned] = useState(() => new Set())
   const recorder = useRef(null)
 
   useEffect(() => () => recorder.current?.stream?.getTracks().forEach((t) => t.stop()), [])
+
+  const togglePin = (i) => setPinned((prev) => {
+    const next = new Set(prev)
+    if (next.has(i)) next.delete(i); else next.add(i)
+    return next
+  })
 
   const toggleRecord = async () => {
     if (recording) { recorder.current.stop(); return }
@@ -454,219 +594,215 @@ function Case({ session, onDone }) {
     } catch (err) { setError(err) } finally { setBusy(false) }
   }
 
+  const rewritten = results.some((r) => r.accident_prevented)
+  const typed = answer.trim().length
+  const tapePct = Math.min(100, (answer.length / TIME_TRAVEL_ANSWER_CHARACTER_LIMIT) * 100)
+  const minPct = (20 / TIME_TRAVEL_ANSWER_CHARACTER_LIMIT) * 100
+
   return (
-    <div className="stack" style={{ maxWidth: 1000, margin: '0 auto', gap: '1.25rem' }}>
-      {/* Hero year banner (gold year + coral hearts from video) */}
-      <div
-        className="card"
-        style={{
-          textAlign: 'center',
-          padding: '1.75rem 1.5rem',
-          background: 'radial-gradient(circle at top, rgba(245, 185, 66, 0.14) 0%, rgba(43, 123, 255, 0.08) 45%, var(--card) 100%)',
-          borderColor: 'rgba(245, 185, 66, 0.28)',
-        }}
-      >
-        <div className="muted small" style={{ letterSpacing: '.14em', textTransform: 'uppercase', fontWeight: 600 }}>
-          You have travelled to
-        </div>
-        <div
-          style={{
-            fontSize: 'clamp(2.4rem, 5vw, 3.4rem)',
-            fontWeight: 800,
-            lineHeight: 1.05,
-            margin: '.35rem 0 .25rem',
-            color: '#f5b942',
-            letterSpacing: '.04em',
-            textShadow: '0 0 28px rgba(245, 185, 66, 0.35)',
-          }}
-        >
-          {session.year}
-        </div>
-        <h2 style={{ fontSize: '1.35rem', marginBottom: '.85rem' }}>{session.title}</h2>
-        <div className="row" style={{ justifyContent: 'center', gap: '.5rem' }}>
-          <span className="row" style={{ gap: '.3rem' }}>
-            {Array.from({ length: maxAttempts }, (_, i) => (
-              <Icons.Heart key={i} filled={i < left} />
-            ))}
-          </span>
-          <span className="muted small" style={{ fontWeight: 500 }}>
-            {left} {left === 1 ? 'attempt' : 'attempts'} left
-          </span>
-        </div>
-      </div>
-
-      {/* The Case + Diagram + Weather (cool cyan) */}
-      <div className="card stack" style={{ gap: '1rem', borderColor: 'rgba(56, 189, 248, 0.28)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '.45rem', color: '#7dd3fc' }}>
-          <Icons.FileText />
-          <strong style={{ fontSize: '.78rem', letterSpacing: '.1em', textTransform: 'uppercase' }}>
-            The Case
-          </strong>
+    <div className={`ttv ttv-era ${rewritten ? 'rewritten' : ''}`}>
+      <div className="ttv-grain" aria-hidden="true" />
+      <div className="ttv-vignette" aria-hidden="true" />
+      <div className="ttv-case">
+        {/* Arrival: where and when you are */}
+        <div className="card tt-hero ttv-arrival ttv-dev" style={{ '--d': 0 }}>
+          <span className="ttv-arrived-stamp">ARRIVED</span>
+          {rewritten && <span className="ttv-altered-stamp">TIMELINE ALTERED</span>}
+          <div className="ttv-arrival-label">You have travelled to</div>
+          <div className="ttv-year"><YearDigits year={session.year} /></div>
+          <h2>{session.title}</h2>
+          <div className="row" style={{ justifyContent: 'center', gap: '.6rem' }}>
+            <span className="row" style={{ gap: '.3rem' }} aria-label={`${left} attempts left`}>
+              {Array.from({ length: maxAttempts }, (_, i) => (
+                <span key={i} className={`ttv-heart ${i < left ? 'on' : 'off'}`}><Icons.Heart filled={i < left} /></span>
+              ))}
+            </span>
+            <span className="muted small" style={{ fontWeight: 500 }}>{left} {left === 1 ? 'attempt' : 'attempts'} left</span>
+          </div>
         </div>
 
-        <div style={{ textAlign: 'left' }}>
+        {/* The Case: a telegram on old paper */}
+        <section className="ttv-paper ttv-dev" style={{ '--d': 1 }}>
+          <div className="ttv-paper-head"><span>URGENT TELEGRAM · AIR SAFETY BOARD</span><span>{session.year}</span></div>
           <style>{`.case-story .md { margin: 0; max-width: none; }`}</style>
-          <div className="case-story">
-            <Markdown>{session.story}</Markdown>
+          <div className="case-story"><Markdown>{session.story}</Markdown></div>
+        </section>
+
+        {/* Radar screen + weather */}
+        <section className="ttv-dev" style={{ '--d': 2 }}>
+          <div className="ttv-crt">
+            <span className="ttv-live"><i /> LIVE FEED · {session.year}</span>
+            <ScenarioDiagram
+              scenarioId={session.scenario_id}
+              title={session.title}
+              story={session.story}
+              weather={session.weather}
+            />
           </div>
-        </div>
+          <Weather text={session.weather} />
+        </section>
 
-        <ScenarioDiagram
-          scenarioId={session.scenario_id}
-          title={session.title}
-          story={session.story}
-          weather={session.weather}
-        />
-
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '.6rem',
-            padding: '.7rem 1rem',
-            borderRadius: 12,
-            background: 'rgba(56, 189, 248, 0.1)',
-            border: '1px solid rgba(56, 189, 248, 0.28)',
-            color: '#e0f2fe',
-            fontSize: '.92rem',
-          }}
-        >
-          <span style={{ color: '#7dd3fc', display: 'inline-flex' }}><Icons.Cloud /></span>
-          <span><strong>Weather:</strong> {session.weather}</span>
-        </div>
-      </div>
-
-      {/* Clues (warm amber/gold accent from video) */}
-      <div
-        className="card stack"
-        style={{
-          gap: '.75rem',
-          background: 'linear-gradient(180deg, rgba(245, 185, 66, 0.09) 0%, var(--card) 100%)',
-          borderColor: 'rgba(245, 185, 66, 0.3)',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '.45rem', color: '#f5b942' }}>
-          <Icons.Search />
-          <strong style={{ fontSize: '.78rem', letterSpacing: '.1em', textTransform: 'uppercase' }}>
-            Clues
-          </strong>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '.6rem' }}>
-          {session.clues.map((c, i) => (
-            <div
-              key={i}
-              style={{
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: '.75rem',
-                padding: '.75rem .95rem',
-                borderRadius: 12,
-                background: 'rgba(10, 14, 31, 0.42)',
-                border: '1px solid rgba(245, 185, 66, 0.2)',
-                fontSize: '.93rem',
-                lineHeight: 1.5,
-              }}
-            >
-              <span
-                style={{
-                  width: 24,
-                  height: 24,
-                  borderRadius: '50%',
-                  background: 'rgba(245, 185, 66, 0.18)',
-                  color: '#f5b942',
-                  border: '1px solid rgba(245, 185, 66, 0.42)',
-                  fontWeight: 700,
-                  fontSize: '.78rem',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                  marginTop: 1,
-                }}
-              >
-                {i + 1}
-              </span>
-              <span>{c}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Mission (emerald/teal accent from video) */}
-      <div
-        className="alert alert-info"
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'flex-start',
-          gap: '.4rem',
-          padding: '1rem 1.25rem',
-          margin: '1.25rem 0 0',
-          borderColor: 'rgba(52, 211, 153, 0.3)',
-          background: 'rgba(16, 185, 129, 0.08)',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '.45rem', color: '#34d399' }}>
-          <Icons.Flag />
-          <strong style={{ fontSize: '.78rem', letterSpacing: '.1em', textTransform: 'uppercase' }}>
-            Your Mission
-          </strong>
-        </div>
-        <p style={{ margin: 0, fontWeight: 500, color: '#eef1fb', lineHeight: 1.55 }}>
-          {session.task}
-        </p>
-      </div>
-
-      {/* Past attempt results */}
-      {results.map((r) => <Result key={r.id} r={r} />)}
-
-      {/* Answer form */}
-      {!finished ? (
-        <form className="card stack" onSubmit={submit} style={{ gap: '.85rem' }}>
-          <div className="row row-between">
-            <h3 style={{ margin: 0 }}>Your answer</h3>
-            <span className="muted small">{answer.length}/{TIME_TRAVEL_ANSWER_CHARACTER_LIMIT}</span>
-          </div>
-          <p className="muted small" style={{ margin: 0 }}>
-            Explain the cause and how you would prevent it (at least 20 characters).
-          </p>
-          <textarea
-            required
-            minLength={20}
-            maxLength={TIME_TRAVEL_ANSWER_CHARACTER_LIMIT}
-            placeholder="What went wrong, and what will you do?"
-            value={answer}
-            onChange={(e) => setAnswer(e.target.value)}
-            disabled={busy}
-          />
-          {error && <ErrorBox error={error} />}
-          <div className="row row-between" style={{ gap: '.75rem' }}>
-            <div className="row" style={{ gap: '.6rem' }}>
-              <LanguageToggle value={language} onChange={setLanguage} />
-              {typeof MediaRecorder !== 'undefined' && (
+        {/* Clues you can pin */}
+        <section className="ttv-evidence ttv-dev" style={{ '--d': 3 }}>
+          <div className="ttv-section-title"><Icons.Search /> Recovered evidence <em>Tap a clue to pin it to your notes</em></div>
+          <div className="ttv-clues">
+            {session.clues.map((c, i) => {
+              const on = pinned.has(i)
+              return (
                 <button
                   type="button"
-                  className={`btn btn-small ${recording ? 'btn-danger' : 'btn-ghost'}`}
-                  disabled={busy && !recording}
-                  onClick={toggleRecord}
+                  key={i}
+                  className={`ttv-clue ${on ? 'on' : ''}`}
+                  aria-pressed={on}
+                  onClick={() => togglePin(i)}
+                  style={{ '--i': i }}
                 >
-                  <Icon name="mic" size={16} />
-                  {recording ? 'Stop recording' : 'Speak'}
+                  <span className="ttv-clue-no">{i + 1}</span>
+                  <span className="ttv-clue-text">{c}</span>
+                  <span className="ttv-clue-pin"><PinIcon on={on} /><em>{on ? 'Pinned' : 'Pin'}</em></span>
                 </button>
-              )}
+              )
+            })}
+          </div>
+        </section>
+
+        {/* Orders */}
+        <section className="ttv-orders ttv-dev" style={{ '--d': 4 }}>
+          <span className="ttv-seal" aria-hidden="true"><Icons.Flag /></span>
+          <div>
+            <div className="ttv-section-title" style={{ margin: 0 }}>Your mission</div>
+            <p>{session.task}</p>
+          </div>
+        </section>
+
+        {/* What happened so far */}
+        {results.map((r) => <Result key={r.id} r={r} year={session.year} />)}
+
+        {/* The terminal */}
+        {!finished ? (
+          <form className="ttv-console ttv-dev" onSubmit={submit} style={{ '--d': 5 }}>
+            <div className="ttv-console-head">
+              <span className="ttv-leds" aria-hidden="true">
+                <i className={typed >= 20 ? 'g on' : 'g'} />
+                <i className={recording || busy ? 'a on blink' : 'a'} />
+                <i className={error ? 'r on' : 'r'} />
+              </span>
+              <h3>Time machine terminal</h3>
+              <span className="ttv-count">{answer.length}/{TIME_TRAVEL_ANSWER_CHARACTER_LIMIT}</span>
             </div>
-            <button className="btn" disabled={busy || answer.trim().length < 20}>
-              {busy ? 'Working…' : 'Prevent the accident'}
+
+            {pinned.size > 0 && (
+              <ul className="ttv-pins" aria-label="Pinned clues">
+                {[...pinned].sort((a, b) => a - b).map((i) => (
+                  <li key={i}><b>Clue {i + 1}</b> {session.clues[i]}</li>
+                ))}
+              </ul>
+            )}
+
+            <p className="muted small" style={{ margin: 0 }}>
+              Explain the cause and how you would prevent it (at least 20 characters).
+            </p>
+            <textarea
+              className="ttv-type"
+              required
+              minLength={20}
+              maxLength={TIME_TRAVEL_ANSWER_CHARACTER_LIMIT}
+              placeholder="What went wrong, and what will you do?"
+              value={answer}
+              onChange={(e) => setAnswer(e.target.value)}
+              disabled={busy}
+            />
+            <div className="ttv-tape" aria-hidden="true">
+              <i style={{ width: `${tapePct}%` }} />
+              <b style={{ left: `${minPct}%` }} />
+            </div>
+            {error && <ErrorBox error={error} />}
+            <div className="row row-between" style={{ gap: '.75rem' }}>
+              <div className="row" style={{ gap: '.6rem' }}>
+                <LanguageToggle value={language} onChange={setLanguage} />
+                {typeof MediaRecorder !== 'undefined' && (
+                  <button
+                    type="button"
+                    className={`btn btn-small ${recording ? 'btn-danger rec-pulse' : 'btn-ghost'}`}
+                    disabled={busy && !recording}
+                    onClick={toggleRecord}
+                  >
+                    <Icon name="mic" size={16} />
+                    {recording ? 'Stop recording' : 'Speak'}
+                    {recording && <span className="ttv-wave" aria-hidden="true"><i /><i /><i /><i /><i /></span>}
+                  </button>
+                )}
+              </div>
+              <button className="ttv-lever" disabled={busy || typed < 20}>
+                {busy ? 'Rewriting history…' : 'Alter the timeline'}
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="row">
+            <button className="ttv-return" onClick={onDone}>
+              <Icons.ArrowLeft /> Return to {NOW}
             </button>
           </div>
-        </form>
-      ) : (
-        <div className="row">
-          <button className="btn" onClick={onDone}>
-            <Icons.ArrowLeft /> Back to cases
-          </button>
-        </div>
-      )}
+        )}
+      </div>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ the lobby */
+
+function Dial() {
+  return (
+    <svg viewBox="0 0 200 200" fill="none" stroke="currentColor" aria-hidden="true">
+      <circle cx="100" cy="100" r="96" strokeWidth="1.5" />
+      <circle cx="100" cy="100" r="84" strokeWidth="1" strokeDasharray="2 5" />
+      {Array.from({ length: 72 }, (_, i) => {
+        const a = (i * 5 * Math.PI) / 180
+        const long = i % 6 === 0
+        const r1 = long ? 76 : 80
+        return (
+          <line key={i} strokeWidth={long ? 2 : 1} strokeLinecap="round"
+            x1={100 + Math.cos(a) * r1} y1={100 + Math.sin(a) * r1}
+            x2={100 + Math.cos(a) * 90} y2={100 + Math.sin(a) * 90} />
+        )
+      })}
+      {[['1940', 100, 62], ['1944', 138, 104], ['1948', 100, 146], ['1952', 62, 104]].map(([t, x, y]) => (
+        <text key={t} x={x} y={y} fill="currentColor" stroke="none" fontSize="11" fontFamily="monospace" textAnchor="middle">{t}</text>
+      ))}
+    </svg>
+  )
+}
+
+function Hero() {
+  const ref = useRef(null)
+  const live = useMemo(() => !reducedMotion() && !!window.matchMedia?.('(hover: hover)').matches, [])
+  const move = (e) => {
+    const el = ref.current
+    if (!live || !el) return
+    const r = el.getBoundingClientRect()
+    el.style.setProperty('--px', (((e.clientX - r.left) / r.width - 0.5) * 2).toFixed(3))
+    el.style.setProperty('--py', (((e.clientY - r.top) / r.height - 0.5) * 2).toFixed(3))
+  }
+  return (
+    <div className="ttv-hero" ref={ref} onMouseMove={move}>
+      <div className="ttv-portal" aria-hidden="true">
+        <div className="ttv-pillar" />
+        <div className="ttv-ring r1"><Dial /></div>
+        <div className="ttv-ring r2"><Dial /></div>
+        <div className="ttv-orb" />
+        {Array.from({ length: 16 }, (_, i) => <i key={i} className="ttv-spark" style={{ '--i': i }} />)}
+      </div>
+      <div className="ttv-hero-copy">
+        <span className="ttv-eyebrow">Temporal flight school</span>
+        <h1 className="ttv-title">Time Travel</h1>
+        <p className="ttv-lead">Step into the cockpit of history. Find out what went wrong, then stop the accident before it happens.</p>
+        <ol className="ttv-steps">
+          <li><b>1</b> Travel back</li>
+          <li><b>2</b> Study the clues</li>
+          <li><b>3</b> Alter the timeline</li>
+        </ol>
+      </div>
     </div>
   )
 }
@@ -678,15 +814,33 @@ export default function TimeTravel() {
   const [session, setSession] = useState(null)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState(null)
+  const [jump, setJump] = useState(null)   // { mode: 'go' | 'return', from, to, session, title }
 
   const start = async (topic) => {
     setBusy(topic); setError(null)
-    try { setSession(await timeTravel.start(topic)) } catch (e) { setError(e) } finally { setBusy('') }
+    setJump({ mode: 'go', from: NOW, to: null, session: null, title: '' })
+    try {
+      const s = await timeTravel.start(topic)
+      const year = Number(s.year)
+      setJump({ mode: 'go', from: NOW, to: Number.isFinite(year) ? year : NOW - 80, session: s, title: s.title })
+    } catch (e) { setError(e); setJump(null) } finally { setBusy('') }
   }
+
+  const goHome = () => { setJump({ mode: 'return', from: Number(session?.year) || NOW - 80, to: NOW, session: null, title: '' }) }
+
+  const jumpDone = () => {
+    if (!jump) return
+    if (jump.mode === 'go') setSession(jump.session)
+    else { setSession(null); history.reload() }
+    setJump(null)
+  }
+
+  const overlay = jump && <TimeJump from={jump.from} to={jump.to} mode={jump.mode} title={jump.title} onDone={jumpDone} />
 
   if (session) {
     return (
       <>
+        {overlay}
         <div className="row row-between" style={{ margin: '0 auto 1.25rem', maxWidth: 1000 }}>
           <div>
             <h1 style={{ marginBottom: '.2rem' }}>Time Travel</h1>
@@ -696,95 +850,38 @@ export default function TimeTravel() {
             <Icons.ArrowLeft /> All cases
           </button>
         </div>
-        <Case session={session} onDone={() => { setSession(null); history.reload() }} />
+        <Case session={session} onDone={goHome} />
       </>
     )
   }
 
   return (
-    <>
-      <PageHeader
-        title="Time Travel"
-        subtitle="Travel to a past incident, work out the cause and prevent the accident."
-      />
+    <div className="ttv">
+      {overlay}
+      <Hero />
 
       {error && <ErrorBox error={error} />}
 
-      {/* Compact info pills (Blue / Gold / Coral from video) */}
-      <div className="row" style={{ marginBottom: '1.25rem', gap: '.5rem', flexWrap: 'wrap' }}>
-        <span className="pill blue" style={{ fontSize: '.8rem' }}>Travel back</span>
-        <span
-          className="pill"
-          style={{
-            fontSize: '.8rem',
-            color: '#f5b942',
-            borderColor: 'rgba(245, 185, 66, 0.38)',
-            background: 'rgba(245, 185, 66, 0.1)',
-          }}
-        >
-          Find the cause
-        </span>
-        <span
-          className="pill"
-          style={{
-            fontSize: '.8rem',
-            color: '#fb7185',
-            borderColor: 'rgba(251, 113, 133, 0.38)',
-            background: 'rgba(251, 113, 133, 0.1)',
-          }}
-        >
-          <Icons.Heart filled /> 3 attempts
-        </span>
-      </div>
+      <h2 className="ttv-h"><span>✈</span> Choose your destination</h2>
 
-      {/* Topic cards with warm gold numbered circles */}
       <Async state={topics}>{(list) => (
-        <div className="grid grid-3" style={{ maxWidth: 1320, margin: '0 auto' }}>
+        <div className="ttv-tickets">
           {list.map((t, idx) => (
-            <div
-              key={t.topic}
-              className="card stack"
-              style={{
-                gap: '1rem',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                borderColor: 'rgba(245, 185, 66, 0.16)',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '.85rem' }}>
-                <span
-                  style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: '50%',
-                    background: 'rgba(245, 185, 66, 0.16)',
-                    color: '#f5b942',
-                    border: '1px solid rgba(245, 185, 66, 0.45)',
-                    fontWeight: 700,
-                    fontSize: '1rem',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                  }}
-                >
-                  {idx + 1}
-                </span>
-                <div style={{ minWidth: 0 }}>
-                  <h3 style={{ margin: 0, fontSize: '1.02rem' }}>{t.title}</h3>
-                  <div className="muted small">Historical aviation case</div>
+            <div key={t.topic} className="ttv-ticket tilt-3d" style={{ '--i': idx }}>
+              <div className="ttv-ticket-main">
+                <div className="ttv-ticket-top">
+                  <span className="ttv-route">{NOW} <Icons.Plane size={12} /> ????</span>
+                  <span className="ttv-gate">GATE {idx + 1}</span>
                 </div>
+                <h3>{t.title}</h3>
+                <div className="ttv-ticket-sub">Historical aviation case</div>
+                <div className="ttv-barcode" aria-hidden="true" />
+                <button className="ttv-board" disabled={!!busy} onClick={() => start(t.topic)}>
+                  <Icons.Plane size={15} />
+                  {busy === t.topic ? 'Boarding…' : 'Board the time machine'}
+                </button>
               </div>
-
-              <button
-                className="btn btn-block"
-                disabled={!!busy}
-                onClick={() => start(t.topic)}
-              >
-                <Icons.Plane size={15} />
-                {busy === t.topic ? 'Loading case…' : 'Start a case'}
-              </button>
+              <div className="ttv-ticket-stub" aria-hidden="true">BOARDING PASS</div>
             </div>
           ))}
         </div>
@@ -943,6 +1040,6 @@ export default function TimeTravel() {
           </table>
         </div>
       )}</Async>
-    </>
+    </div>
   )
 }

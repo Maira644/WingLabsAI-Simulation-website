@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ai, courses } from '../api/api'
 import { useAsync, useDocumentTitle } from '../hooks'
-import { Async, ErrorBox, LanguageToggle, PageHeader, Spinner } from '../components/ui'
+import { Async, ErrorBox, LanguageToggle, Spinner } from '../components/ui'
 import Markdown from '../components/Markdown'
 import { DEFAULT_LANGUAGE } from '../config'
+import './studylab.css'
 
 // WingLabs aviation-tech accent mapping per study mode
 const TONES = {
@@ -36,16 +37,16 @@ const TONES = {
 
 // kind: chat = back-and-forth, text = one answer, cards = flashcards, tree = concept map
 const MODES = {
-  tutor: { label: 'AI Tutor', kind: 'chat', tone: 'blue', hint: 'Ask anything about this course.', placeholder: 'Ask a question…' },
-  case: { label: 'Case study', kind: 'chat', tone: 'amber', hint: 'Work through a real-world case. Press Start, then answer the AI.', placeholder: 'Your answer…', canStartEmpty: true },
-  debate: { label: 'Debate', kind: 'chat', tone: 'coral', hint: 'Argue a position and the AI will challenge it.', placeholder: 'Your argument…' },
-  teachback: { label: 'Teach back', kind: 'chat', tone: 'green', hint: 'Explain a topic in your own words and get feedback.', placeholder: 'Explain it as if teaching a friend…' },
-  reverse: { label: 'Reverse teacher', kind: 'chat', tone: 'green', hint: 'You are the teacher: the AI asks curious questions.', placeholder: 'Teach the AI something from this course…' },
-  roadmap: { label: 'Study roadmap', kind: 'text', tone: 'amber', hint: 'A step-by-step plan based on this course.' },
-  weakness: { label: 'My weak spots', kind: 'text', tone: 'coral', hint: 'Uses your past quiz mistakes to find what to revise.' },
-  notes: { label: 'Notes review', kind: 'text', tone: 'blue', hint: 'Paste your notes and get them checked.', needsInput: true, placeholder: 'Paste your notes here…' },
-  flashcards: { label: 'Flashcards', kind: 'cards', tone: 'amber', hint: 'Cards generated from the course. Click a card to flip it.' },
-  map: { label: 'Concept map', kind: 'tree', tone: 'green', hint: 'The main ideas and how they branch.' },
+  tutor: { pop: '#2dd4bf', label: 'AI Tutor', kind: 'chat', tone: 'blue', hint: 'Ask anything about this course.', placeholder: 'Ask a question…' },
+  case: { pop: '#4ade80', label: 'Case study', kind: 'chat', tone: 'amber', hint: 'Work through a real-world case. Press Start, then answer the AI.', placeholder: 'Your answer…', canStartEmpty: true },
+  debate: { pop: '#a3e635', label: 'Debate', kind: 'chat', tone: 'coral', hint: 'Argue a position and the AI will challenge it.', placeholder: 'Your argument…' },
+  teachback: { pop: '#facc15', label: 'Teach back', kind: 'chat', tone: 'green', hint: 'Explain a topic in your own words and get feedback.', placeholder: 'Explain it as if teaching a friend…' },
+  reverse: { pop: '#fbbf24', label: 'Reverse teacher', kind: 'chat', tone: 'green', hint: 'You are the teacher: the AI asks curious questions.', placeholder: 'Teach the AI something from this course…' },
+  roadmap: { pop: '#fb923c', label: 'Study roadmap', kind: 'text', tone: 'amber', hint: 'A step-by-step plan based on this course.' },
+  weakness: { pop: '#fb7a5c', label: 'My weak spots', kind: 'text', tone: 'coral', hint: 'Uses your past quiz mistakes to find what to revise.' },
+  notes: { pop: '#fb7185', label: 'Notes review', kind: 'text', tone: 'blue', hint: 'Paste your notes and get them checked.', needsInput: true, placeholder: 'Paste your notes here…' },
+  flashcards: { pop: '#f472b6', label: 'Flashcards', kind: 'cards', tone: 'amber', hint: 'Cards generated from the course. Click a card to flip it.' },
+  map: { pop: '#e879f9', label: 'Concept map', kind: 'tree', tone: 'green', hint: 'The main ideas and how they branch.' },
 }
 
 function ModeIcon({ mode, size = 15 }) {
@@ -85,6 +86,77 @@ function ModeIcon({ mode, size = 15 }) {
     default:
       return null
   }
+}
+
+// All study modes side by side in one straight row
+function ModeRow({ mode, setMode }) {
+  const keys = Object.keys(MODES)
+  const onKeyDown = (e) => {
+    const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+    if (!d) return
+    e.preventDefault()
+    const i = (keys.indexOf(mode) + d + keys.length) % keys.length
+    setMode(keys[i])
+    e.currentTarget.querySelectorAll('button')[i].focus()
+  }
+  return (
+    <div className="sl-row">
+    <div className="sl-dock" role="tablist" aria-label="Study mode" onKeyDown={onKeyDown} style={{ '--n': keys.indexOf(mode), '--c': MODES[mode].pop }}>
+      <i className="sl-glide" aria-hidden="true" />
+      {keys.map((k) => (
+        <button
+          key={k}
+          type="button"
+          role="tab"
+          aria-selected={k === mode}
+          tabIndex={k === mode ? 0 : -1}
+          className="sl-card"
+          style={{ '--c': MODES[k].pop }}
+          onClick={() => setMode(k)}
+        >
+          <span className="sl-icon"><ModeIcon mode={k} size={26} /></span>
+          <span>{MODES[k].label}</span>
+        </button>
+      ))}
+    </div>
+    </div>
+  )
+}
+
+// Live 3D study bot: looks at the cursor, blinks, thinks while the AI works, waves when clicked
+function StudyBot({ busy, label }) {
+  const ref = useRef(null)
+  const [wave, setWave] = useState(0)
+  useEffect(() => {
+    const look = (e) => {
+      const el = ref.current
+      if (!el) return
+      const r = el.getBoundingClientRect()
+      const clamp = (n) => Math.max(-1, Math.min(1, n))
+      el.style.setProperty('--x', clamp((e.clientX - r.left - r.width / 2) / 450).toFixed(2))
+      el.style.setProperty('--y', clamp((e.clientY - r.top - r.height / 2) / 350).toFixed(2))
+    }
+    window.addEventListener('pointermove', look, { passive: true })
+    return () => window.removeEventListener('pointermove', look)
+  }, [])
+
+  return (
+    <div className="sl-botwrap">
+      <p className="sl-say" role="status">{busy ? 'Let me think…' : wave ? 'Hi! Let’s study together.' : `Ready for ${label}?`}</p>
+      <button type="button" ref={ref} className={`sl-bot ${busy ? 'busy' : ''}`} aria-label="Say hi to the study bot" onClick={() => setWave((n) => n + 1)}>
+        <span className="sl-float">
+          <span className="sl-head">
+            {Array.from({ length: 10 }, (_, i) => <i key={i} className="sl-slab" style={{ '--z': `${i * 4 - 20}px` }} />)}
+            <span className="sl-face"><i className="sl-eye" /><i className="sl-eye" /><i className="sl-mouth" /></span>
+            <i className="sl-ear l" /><i className="sl-ear r" /><i className="sl-antenna" />
+          </span>
+          <span className="sl-body"><i /></span>
+          <i className="sl-arm l" /><i key={wave} className="sl-arm r" />
+        </span>
+        <i className="sl-pad" />
+      </button>
+    </div>
+  )
 }
 
 function RefreshIcon() {
@@ -315,7 +387,7 @@ export default function StudyLab() {
   const courseSlug = params.get('course') || list.data?.[0]?.slug || ''
   const courseTitle = list.data?.find((c) => c.slug === courseSlug)?.title || 'this course'
   const cfg = MODES[mode]
-  const activeTone = TONES[cfg.tone] || TONES.blue
+  const activeTone = { color: cfg.pop, bg: `${cfg.pop}29`, border: `${cfg.pop}73`, soft: `${cfg.pop}1f` }
 
   const reset = () => { abortRef.current?.abort(); setMessages([]); setResult(null); setError(null); setInput(''); setBusy(false); setCopied(false) }
   useEffect(reset, [mode, courseSlug])
@@ -363,7 +435,14 @@ export default function StudyLab() {
 
   return (
     <>
-      <PageHeader title="AI Study Lab" subtitle="Practise and revise with an AI that only uses your course material." />
+      <div className="sl-page" style={{ '--c': cfg.pop }}>
+      <header className="sl-hero">
+        <div>
+          <h1>AI Study Lab</h1>
+          <p>Practise and revise with an AI that only uses your course material.</p>
+        </div>
+        <StudyBot busy={busy} label={cfg.label} />
+      </header>
       <Async state={list}>{(all) => (
         all.length === 0 ? <p className="muted">No courses available yet.</p> : (
           <div className="stack" style={{ width: '100%' }}>
@@ -388,59 +467,17 @@ export default function StudyLab() {
               <LanguageToggle value={language} onChange={setLanguage} />
             </div>
 
-            <div style={{ width: '100%', overflowX: 'auto' }}>
-              <div
-                className="seg"
-                role="tablist"
-                style={{
-                  display: 'inline-flex',
-                  flexWrap: 'nowrap',
-                  alignItems: 'center',
-                  gap: '4px',
-                  padding: '4px',
-                  maxWidth: '100%',
-                }}
-              >
-                {Object.entries(MODES).map(([k, m]) => {
-                  const active = mode === k
-                  const t = TONES[m.tone] || TONES.blue
-                  return (
-                    <button
-                      key={k}
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setMode(k)}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '.4rem',
-                        whiteSpace: 'nowrap',
-                        fontSize: '.84rem',
-                        padding: '.45rem .8rem',
-                        borderRadius: '9px',
-                        background: active ? t.bg : 'transparent',
-                        color: active ? t.color : 'var(--muted)',
-                        border: active ? `1px solid ${t.border}` : '1px solid transparent',
-                        fontWeight: active ? 600 : 500,
-                        transition: 'background .15s, color .15s, border-color .15s',
-                      }}
-                    >
-                      <ModeIcon mode={k} size={14} />
-                      {m.label}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
+            <ModeRow mode={mode} setMode={setMode} />
 
-            <p className="muted" style={{ margin: '1rem 0 .25rem' }}>{cfg.hint}</p>
+            <p className="muted" style={{ margin: '.25rem 0', textAlign: 'center' }}>{cfg.hint}</p>
             {error && <ErrorBox error={error} />}
 
             {(cfg.kind === 'chat' || cfg.kind === 'text') && (
               <div
-                className="card"
+                key={mode}
+                className="card sl-panel"
                 style={{
+                  '--c': activeTone.color,
                   padding: '1.5rem',
                   maxWidth: 920,
                   width: '100%',
@@ -485,6 +522,7 @@ export default function StudyLab() {
                 <div className="chat" style={{ minHeight: messages.length === 0 ? 220 : undefined, justifyContent: messages.length === 0 ? 'center' : undefined }}>
                   {messages.length === 0 && (
                     <div style={{ textAlign: 'center', padding: '1rem', color: 'var(--muted)' }}>
+                      <div className="sl-core" aria-hidden="true"><b /><b /><b /></div>
                       <p style={{ marginBottom: '.35rem', color: 'var(--text)', fontWeight: 500 }}>
                         {cfg.label}
                       </p>
@@ -499,7 +537,7 @@ export default function StudyLab() {
                   )}
                   {messages.map((m, i) => (
                     <div key={i} className={`bubble ${m.role === 'student' ? 'me' : ''}`}>
-                      {m.role === 'ai' ? (m.text ? <Markdown>{m.text}</Markdown> : <span className="muted">Thinking…</span>) : m.text}
+                      {m.role === 'ai' ? (m.text ? <Markdown>{m.text}</Markdown> : <span className="sl-dots" role="status" aria-label="Thinking"><i /><i /><i /></span>) : m.text}
                     </div>
                   ))}
                   <div ref={endRef} />
@@ -574,7 +612,7 @@ export default function StudyLab() {
                   </button>
                 </div>
                 {busy && <Spinner label="The AI is working on it…" />}
-                <div style={{ maxWidth: 1120, width: '100%', margin: '0 auto' }}>
+                <div className="sl-results" style={{ maxWidth: 1120, width: '100%', margin: '0 auto' }}>
                   {!busy && mode === 'flashcards' && result?.cards?.length > 0 && <Flashcards cards={result.cards} />}
                   {!busy && mode === 'map' && result?.tree && <ConceptTree tree={result.tree} />}
                 </div>
@@ -583,6 +621,7 @@ export default function StudyLab() {
           </div>
         )
       )}</Async>
+    </div>
     </>
   )
 }
