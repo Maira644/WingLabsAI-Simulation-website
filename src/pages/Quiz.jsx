@@ -6,6 +6,8 @@ import { useDocumentTitle } from '../hooks'
 import { ErrorBox, PageHeader, ProgressBar, Spinner } from '../components/ui'
 import { QUIZ_QUESTION_COUNTS } from '../config'
 import { Confetti, CountUp } from '../components/fx'
+import './study.css'
+import './quiz.css'
 
 const TONES = {
   blue: {
@@ -74,10 +76,10 @@ export default function Quiz() {
     const resTone = result.percent >= 70 ? TONES.green : result.percent >= 40 ? TONES.amber : TONES.coral
 
     return (
-      <div style={{ maxWidth: 820, margin: '0 auto' }}>
+      <div className="qz qz-result qz-results-3d">
         <PageHeader title="Quiz result" />
         <div
-          className="card stack"
+          className="card stack qz-score-card"
           style={{
             textAlign: 'center',
             padding: '2rem',
@@ -88,17 +90,17 @@ export default function Quiz() {
           }}
         >
           {result.percent >= 70 && <Confetti />}
-          <div className={`score-ring ${tone}`}><span><CountUp value={result.percent} />%</span></div>
+          <div className={`score-ring qz-score-ring ${tone}`}><span><CountUp value={result.percent} />%</span></div>
           <h2>{result.score} of {result.total} correct</h2>
 
-          <div className="row" style={{ justifyContent: 'center', gap: '.6rem' }}>
-            <span className="pill amber">
+          <div className="row qz-result-pills" style={{ justifyContent: 'center', gap: '.6rem' }}>
+            <span className="pill amber qz-result-pill">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
               </svg>
               +{result.points_awarded} points
             </span>
-            <span className="pill blue">
+            <span className="pill blue qz-result-pill">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="12" cy="12" r="10" />
                 <circle cx="12" cy="12" r="6" />
@@ -108,8 +110,8 @@ export default function Quiz() {
             </span>
           </div>
 
-          <div className="row" style={{ justifyContent: 'center' }}>
-            <button className="btn" onClick={() => { setAttempt(null); setResult(null) }}>
+          <div className="row qz-result-actions" style={{ justifyContent: 'center' }}>
+            <button className="btn qz-primary-3d" onClick={() => { setAttempt(null); setResult(null) }}>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
                 <path d="M3 3v5h5" />
@@ -133,7 +135,7 @@ export default function Quiz() {
             const rt = isCorrect ? TONES.green : TONES.coral
             return (
               <div
-                className="card"
+                className="card qz-review-card"
                 key={r.question_id}
                 style={{
                   padding: '1.6rem',
@@ -145,7 +147,7 @@ export default function Quiz() {
                 <div style={{ marginBottom: '1.5rem', lineHeight: 1.5 }}>
                   <strong>{i + 1}. {r.question_text}</strong>
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '.65rem' }}>
+                <div className="qz-review-options" style={{ display: 'flex', flexDirection: 'column', gap: '.65rem' }}>
                   {r.options.map((o, oi) => (
                     <div
                       key={oi}
@@ -167,22 +169,22 @@ export default function Quiz() {
 
   if (!attempt) {
     return (
-      <div style={{ maxWidth: 560 }}>
-        <Link to={`/courses/${slug}`} className="small muted" style={{ display: 'inline-block', marginBottom: '.75rem' }}>
+      <div className="qz qz-start">
+        <Link to={`/courses/${slug}`} className="small muted qz-back-link" style={{ display: 'inline-block' }}>
           ← Back to course
         </Link>
-        <div
-          className="card stack"
-          style={{
-            padding: '2rem',
-            borderColor: TONES.amber.border,
-            borderTop: `2px solid ${TONES.amber.top}`,
-            background: `linear-gradient(180deg, ${TONES.amber.soft} 0%, var(--card) 45%)`,
-            boxShadow: '0 10px 30px rgba(0, 0, 0, 0.25)',
-          }}
-        >
+        <div className="card qz-panel qz-panel-3d">
+          <div className="qz-art" aria-hidden="true">
+            <div className="qz-art-orbit" />
+            <div className="qz-art-badge">
+              <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" />
+              </svg>
+            </div>
+          </div>
+          <div className="stack">
           <div>
-            <h1 style={{ marginBottom: '.35rem' }}>Quiz</h1>
+            <h1 className="qz-title" style={{ marginBottom: '.35rem' }}>Quiz</h1>
             <p className="muted small" style={{ margin: 0 }}>
               Questions are generated fresh every time and adapt to your level.
             </p>
@@ -192,37 +194,30 @@ export default function Quiz() {
 
           <div>
             <label style={{ marginBottom: '.5rem' }}>Number of questions</label>
-            <div className="seg" style={{ width: '100%', display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '4px' }}>
-              {QUIZ_QUESTION_COUNTS.map((n) => {
-                const active = count === n
-                return (
-                  <button
-                    key={n}
-                    type="button"
-                    onClick={() => setCount(n)}
-                    style={{
-                      padding: '.55rem 0',
-                      fontWeight: 500,
-                      background: active ? TONES.amber.bg : 'transparent',
-                      color: active ? TONES.amber.color : 'var(--muted)',
-                      border: active ? `1px solid ${TONES.amber.border}` : '1px solid transparent',
-                      transition: 'background .15s, color .15s, border-color .15s',
-                    }}
-                  >
-                    {n}
-                  </button>
-                )
-              })}
+            <div className="qz-counts">
+              {QUIZ_QUESTION_COUNTS.map((n) => (
+                <button key={n} type="button" aria-pressed={count === n} onClick={() => setCount(n)}>
+                  <b>{n}</b>
+                  <span>questions</span>
+                </button>
+              ))}
             </div>
           </div>
 
-          <button className="btn btn-block" onClick={start} disabled={busy}>
-            Start quiz
+          <button className="btn btn-block qz-primary-3d qz-start-button" onClick={start} disabled={busy}>
+            <span>Start quiz</span>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <line x1="5" y1="12" x2="19" y2="12" />
+              <polyline points="12 5 19 12 12 19" />
+            </svg>
           </button>
 
-          <p className="muted small" style={{ textAlign: 'center', margin: 0 }}>
-            Adaptive difficulty · Earn points · Instant explanations
-          </p>
+          <div className="qz-feature-pills" aria-label="Quiz features">
+            <span><i>Adaptive</i></span>
+            <span><i>Earn points</i></span>
+            <span><i>Explanations</i></span>
+          </div>
+          </div>
         </div>
       </div>
     )
@@ -234,45 +229,51 @@ export default function Quiz() {
   const pct = Math.round(((index + 1) / attempt.questions.length) * 100)
 
   return (
-    <div style={{ maxWidth: 780 }}>
-      <PageHeader title="Quiz" subtitle={`Question ${index + 1} of ${attempt.questions.length}`} />
-      <div style={{ marginBottom: '1.25rem' }}>
-        <ProgressBar value={pct} />
-      </div>
-      {error && <ErrorBox error={error} />}
-      <div
-        className="card"
-        style={{
-          padding: '1.75rem',
-          borderColor: TONES.amber.border,
-          borderTop: `2px solid ${TONES.amber.top}`,
-          background: `linear-gradient(180deg, ${TONES.amber.soft} 0%, var(--card) 42%)`,
-          boxShadow: '0 10px 30px rgba(0, 0, 0, 0.25)',
-        }}
-      >
-        {q.topic && (
-          <span className="pill amber" style={{ marginBottom: '.9rem', fontSize: '.78rem' }}>
-            {q.topic}
+    <div className="qz qz-active-3d">
+      <div className="qz-active-header">
+        <div className="qz-active-title">
+          <span className="qz-active-icon" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" />
+            </svg>
           </span>
-        )}
-        <h3 style={{ fontSize: '1.18rem', marginBottom: '1.5rem', lineHeight: 1.45 }}>{q.question_text}</h3>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '.65rem' }}>
+          <div>
+            <h1>Quiz</h1>
+            <span className="qz-question-pill">Question {index + 1} of {attempt.questions.length}</span>
+          </div>
+        </div>
+      </div>
+      <div className="qz-steps qz-step-rail" style={{ '--qz-progress': `${pct}%` }}>
+        {attempt.questions.map((x, i) => (
+          <button
+            key={x.id} type="button" aria-label={`Question ${i + 1}`} onClick={() => setIndex(i)}
+            disabled={i > index && answers[x.id] === undefined}
+            className={i === index ? 'now' : answers[x.id] !== undefined ? 'done' : ''}
+          >{i + 1}</button>
+        ))}
+      </div>
+      <div className="qz-progress"><ProgressBar value={pct} /></div>
+      {error && <ErrorBox error={error} />}
+      <div className="card qz-card" key={q.id}>
+        {q.topic && <span className="pill amber qz-topic"><i aria-hidden="true" />{q.topic}</span>}
+        <h3 className="qz-question">{q.question_text}</h3>
+        <div className="qz-options">
           {q.options.map((o, oi) => (
             <button
               key={oi}
               className={`opt ${answers[q.id] === oi ? 'sel' : ''}`}
-              style={{ marginTop: 0 }}
+              aria-pressed={answers[q.id] === oi}
               onClick={() => setAnswers({ ...answers, [q.id]: oi })}
             >
-              {o}
+              <b>{String.fromCharCode(65 + oi)}</b>{o}
             </button>
           ))}
         </div>
-        <div className="row row-between" style={{ marginTop: '1.5rem' }}>
-          <button className="btn btn-ghost" disabled={index === 0} onClick={() => setIndex(index - 1)}>Back</button>
+        <div className="row row-between qz-action-bar">
+          <button className="btn btn-ghost qz-back-button" disabled={index === 0} onClick={() => setIndex(index - 1)}>Back</button>
           {last
-            ? <button className="btn" disabled={!allAnswered || busy} onClick={submit}>{busy ? 'Submitting…' : 'Submit'}</button>
-            : <button className="btn" disabled={answers[q.id] === undefined} onClick={() => setIndex(index + 1)}>Next</button>}
+            ? <button className="btn qz-next-button" disabled={!allAnswered || busy} onClick={submit}>{busy ? 'Submitting…' : 'Submit'}</button>
+            : <button className="btn qz-next-button" disabled={answers[q.id] === undefined} onClick={() => setIndex(index + 1)}>Next</button>}
         </div>
       </div>
     </div>

@@ -189,6 +189,7 @@ export default function Lesson() {
     <Async state={page}>{(p) => (
       <div className="lesson-layout">
         <article>
+          <header className="lesson-head">
           {/* Breadcrumb */}
           <div className="muted small" style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
             <Link to={`/courses/${slug}`} style={{ color: '#60a5fa', fontWeight: 500 }}>{p.course_title}</Link>
@@ -216,6 +217,8 @@ export default function Lesson() {
             </span>
             <h1 style={{ margin: 0 }}>{p.title}</h1>
           </div>
+
+          </header>
 
           {/* Toolbar */}
           <div className="row row-between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '.65rem' }}>
@@ -290,7 +293,7 @@ export default function Lesson() {
           <div
             key={p.id}
             ref={bodyRef}
-            className="lesson-body card"
+            className="lesson-body card lesson-plane-3d"
             onMouseUp={captureSelection}
             onTouchEnd={captureSelection}
             onKeyUp={captureSelection}
