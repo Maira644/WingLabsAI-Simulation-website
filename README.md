@@ -126,4 +126,4 @@ src/
 | Name | Role |
 |---|---|
 | Maira Asghar| Backend (FastAPI + PostgreSQL) and website|
-| *Daniyal Akhtar* | Backend, Mobile app |
+| Daniyal Akhtar | Backend, Mobile app |
