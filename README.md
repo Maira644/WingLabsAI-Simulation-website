@@ -1,8 +1,10 @@
-# ✈️ WingLabs AI
+# ✈️ WingLabs AI Simulation
+
+*Built by Team Maqsad · Don't Just Learn It. Experience It.*
 
 **An AI-powered learning platform with an aviation theme, where students don't just read lessons: they practise, investigate, debate and teach.**
 
-This repository contains the **web app** (React). It connects to the WingLabs FastAPI backend.
+This repository contains the **web app** (React). It connects to the WingLabs FastAPI backend. WingLabs also has a Flutter mobile app.
 
 🔗 Live demo: https://winglabsai-simulation-website.onrender.com/
 
@@ -36,6 +38,7 @@ WingLabs AI puts an AI tutor, hands-on projects and game-based practice around e
 | Concept map | Shows how the main ideas connect |
 
 ### 🎮 Practise
+- **Unity 3D simulation**: WingLabs AI Simulation, playable inside Project Lab ([open on itch.io](https://darkgryffin.itch.io/winglabs-ai-simulation))
 - **Project Lab**: submit what you built and get an AI review
 - **Daily Puzzle**: guess the key term of the day and assemble a 3D rocket as you find letters
 - **Time Travel**: step back to an aviation accident, study the evidence and explain how to prevent it, by typing or speaking
@@ -58,7 +61,10 @@ WingLabs AI puts an AI tutor, hands-on projects and game-based practice around e
 | Frontend | React 18, React Router 6, Vite 5 |
 | UI | Custom CSS with 3D effects, Lucide icons |
 | Content | react-markdown, remark-gfm |
-| Backend | FastAPI (REST, `/api/v1`) |
+| Simulation | Unity 3D, embedded from itch.io |
+| Mobile | Flutter |
+| Backend | Python, FastAPI (REST, `/api/v1`) |
+| Database | PostgreSQL, Supabase |
 | AI | Google Gemini (called by the backend) |
 | Hosting config | Cloudflare (`wrangler.jsonc`) |
 
@@ -68,6 +74,10 @@ WingLabs AI puts an AI tutor, hands-on projects and game-based practice around e
 flowchart LR
     U[Learner] --> W[React web app]
     W -->|REST and streaming| A[FastAPI backend]
+    U --> M[Flutter mobile app]
+    M --> A
+    A --> D[(PostgreSQL / Supabase)]
+    W --> S[Unity 3D simulation]
     A --> G[Google Gemini]
 ```
 
@@ -125,5 +135,5 @@ src/
 
 | Name | Role |
 |---|---|
-| Maira Asghar| Backend (FastAPI + PostgreSQL) and website|
-| Daniyal Akhtar | Backend, Mobile app |
+| Maira Asghar | Backend (FastAPI + PostgreSQL) and website |
+| Daniyal Akhtar | Backend and mobile app |
