@@ -1,62 +1,132 @@
-# WingLabs AI: Web (React)
+# ✈️ WingLabs AI
 
-React website for the WingLabs AI LMS. It talks to the FastAPI backend (`/api/v1`).
+**An AI-powered learning platform with an aviation theme, where students don't just read lessons: they practise, investigate, debate and teach.**
 
-## Requirements
+This repository contains the **web app** (React). It connects to the WingLabs FastAPI backend.
+
+🔗 Live demo: https://winglabsai-simulation-website.onrender.com/
+
+## The problem
+
+Online courses are mostly passive. Learners read or watch, take a quiz and forget. Getting personal help, realistic practice and a reason to come back every day is hard.
+
+## Our solution
+
+WingLabs AI puts an AI tutor, hands-on projects and game-based practice around each course, so learners use what they study.
+
+## Features
+
+### 📚 Learn
+- **Courses and lessons** with enrolment and reading progress
+- **Highlight-to-ask AI helper**: get an analogy, an example or a quick quiz from any passage
+- **Quizzes** with a choice of length and attempt history
+- **AI Study Lab** with ten modes:
+
+| Mode | What it does |
+|---|---|
+| AI Tutor | Answers questions about the course |
+| Case study | Walks you through a real-world scenario |
+| Debate | Challenges your argument |
+| Teach back | Gives feedback on your explanation |
+| Reverse teacher | The AI asks, you teach |
+| Study roadmap | Step-by-step study plan |
+| My weak spots | Revision advice from your past quiz mistakes |
+| Notes review | Checks the notes you paste |
+| Flashcards | Flip cards generated from the course |
+| Concept map | Shows how the main ideas connect |
+
+### 🎮 Practise
+- **Project Lab**: submit what you built and get an AI review
+- **Daily Puzzle**: guess the key term of the day and assemble a 3D rocket as you find letters
+- **Time Travel**: step back to an aviation accident, study the evidence and explain how to prevent it, by typing or speaking
+- **Detective Mode**: solve an AI-written mystery built from a course or your own notes
+
+### 🏆 Stay motivated
+- Points, levels, daily streaks and badges
+- Leaderboard with a podium for the top three
+- Downloadable PDF certificates with a public verification page (`/verify/CODE`)
+
+### 👤 Accounts
+- Email sign-up and login, optional Google sign-in
+- Forgot, reset and change password
+- English and Roman Urdu options for AI features
+
+## Tech stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | React 18, React Router 6, Vite 5 |
+| UI | Custom CSS with 3D effects, Lucide icons |
+| Content | react-markdown, remark-gfm |
+| Backend | FastAPI (REST, `/api/v1`) |
+| AI | Google Gemini (called by the backend) |
+| Hosting config | Cloudflare (`wrangler.jsonc`) |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    U[Learner] --> W[React web app]
+    W -->|REST and streaming| A[FastAPI backend]
+    A --> G[Google Gemini]
+```
+
+## Getting started
+
+### Requirements
 - Node.js 18 or newer
 - The WingLabs backend running (default `http://localhost:8000`)
 
-## Run it
+### Run locally
 ```bash
 npm install
 cp .env.example .env      # Windows PowerShell: copy .env.example .env
-npm run dev               # opens http://localhost:5173
+npm run dev
 ```
-Open the site at **http://localhost:5173** (use `localhost`, not `127.0.0.1`: the backend only allows the origins listed in its `CORS_ORIGINS`).
+Open **http://localhost:5173**. Use `localhost`, not `127.0.0.1`, and make sure this address is listed in the backend's `CORS_ORIGINS`.
 
-## Settings (`.env`)
-| Variable | Meaning | Default |
+### Environment variables
+
+| Variable | Required | Description |
 |---|---|---|
-| `VITE_API_URL` | Backend API base URL, no trailing slash | `http://localhost:8000/api/v1` |
+| `VITE_API_URL` | For production builds | Backend base URL, no trailing slash. Development default: `http://localhost:8000/api/v1` |
+| `VITE_GOOGLE_CLIENT_ID` | No | Enables the Google sign-in button |
 
-When you deploy the site, add its address to `CORS_ORIGINS` in the **backend** `.env`, for example `CORS_ORIGINS=https://learn.example.com`.
+The AI features also need `GEMINI_API_KEY` set on the **backend**.
 
-## Build for production
+## Deployment
+
 ```bash
-npm run build     # output in dist/
-npm run preview   # test the built site locally
+npm run build      # output goes to dist/
+npm run preview    # test the build locally
 ```
-The site uses browser routing. Your host must send every unknown path to `index.html` (Netlify: a `_redirects` file with `/* /index.html 200`; Nginx: `try_files $uri /index.html;`).
 
-## What is included
-| Page | Backend calls |
-|---|---|
-| Register / Log in | `POST /auth/register`, `POST /auth/login`, `GET /profile` |
-| Home dashboard | `GET /progress/summary`, `GET /progress/activity` |
-| Courses, course page, lessons | `GET /courses`, `GET /courses/{slug}`, `GET /courses/pages/{id}`, `POST /courses/{slug}/enroll`, `POST /progress/pages/{id}/read` |
-| Highlight AI helper, ask the tutor | `POST /ai/analogy`, `/ai/example`, `/ai/quiz-from-text`, `/ai/ask` |
-| Quiz | `POST /quiz/start`, `POST /quiz/{id}/submit`, `GET /quiz/history` |
-| AI Study Lab (tutor, case, debate, teach back, reverse teacher, roadmap, weak spots, notes, flashcards, concept map) | `POST /ai/lab`, `POST /ai/lab/stream` |
-| Project Lab | `GET /projects`, `POST /projects/{id}/submit`, `GET /projects/{id}/submissions`, `POST /projects/submissions/{id}/review` |
-| Certificates (claim, download PDF) and public `/verify/CODE` page | `GET/POST /certificates...` |
-| Daily Puzzle | `GET /puzzle/today`, `POST /puzzle/guess`, `GET /puzzle/stats` |
-| Time Travel (typed or spoken answers) | `GET /simulation/time-travel/topics`, `.../start`, `.../transcribe`, `.../sessions/{id}/attempts`, `.../attempts` |
-| Leaderboard | `GET /progress/leaderboard` |
-| Profile, badges, quiz history | `PATCH /profile`, `GET /progress/summary`, `GET /quiz/history` |
+Set `VITE_API_URL` **before** building. To deploy on Cloudflare:
 
-## Project layout
+```bash
+npx wrangler deploy
+```
+
+`wrangler.jsonc` already handles single-page app routing. Add the deployed address to the backend's `CORS_ORIGINS`.
+
+## Project structure
+
 ```
 src/
-  api/client.js      fetch wrapper: token, errors, 401 handling, streaming
-  api/api.js         one function per backend endpoint
-  context/           login state (AuthContext)
-  components/        Layout, Icon, Markdown, small UI pieces
-  pages/             one file per screen
-  styles.css         theme (colours match the mobile app)
+├── api/          API client and endpoint functions
+├── components/   Layout, icons, 3D and UI pieces
+├── context/      Login state
+├── pages/        One file per screen
+├── App.jsx       Routes
+└── config.js     Settings and constants
 ```
-To add a new backend call, add a function in `src/api/api.js`, then use it with `useAsync(() => yourCall(), [])` in a page.
 
-## Notes
-- The token is kept in `localStorage`. If it expires or is rejected (401), the user is logged out automatically.
-- The AI features need `GEMINI_API_KEY` on the backend. Without it they show a friendly "AI is busy" message. The backend allows 12 AI calls per minute per user.
-- The backend has no "change password" or Google sign-in endpoint yet, so the website has neither.
+## Team
+
+| Name | Role |
+|---|---|
+| Maira Asghar| Backend (FastAPI + PostgreSQL) and website|
+| *Daniyal Akhtar* | Backend, Mobile app |
+| Name | Role |
+|---|---|
+| Your name | Role |
