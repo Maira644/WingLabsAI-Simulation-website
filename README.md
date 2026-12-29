@@ -136,4 +136,4 @@ src/
 | Name | Role |
 |---|---|
 | Maira Asghar | Backend (FastAPI + PostgreSQL) and website |
-| Daniyal Akhtar | Backend and mobile app |
+| Daniyal Akhtar | Unity Simulation and mobile app |
