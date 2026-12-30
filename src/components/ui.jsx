@@ -4,7 +4,12 @@ import { LANGUAGES } from '../config'
 import { CountUp } from './fx'
 
 export const Spinner = ({ label = 'Loading…' }) => (
-  <div className="center-box" role="status"><div className="spinner" /><span className="muted">{label}</span></div>
+  <div className="skel" role="status">
+    <span className="skel-label">{label}</span>
+    <div className="skel-block" aria-hidden="true" />
+    <div className="skel-block" aria-hidden="true" />
+    <div className="skel-block" aria-hidden="true" />
+  </div>
 )
 
 export const ErrorBox = ({ error, onRetry }) => (

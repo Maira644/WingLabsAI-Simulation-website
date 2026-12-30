@@ -96,3 +96,7 @@
 .dp-key.dp-correct { background: #059669; border-color: #6ee7b7; animation: none; }
 .dp-key.dp-present { background: #a04a08; border-color: #fcd34d; animation: none; }
 .dp-key.dp-absent { background: #141828; color: #6b7394; animation: none; }
+/* make the guess grid the focus */
+.dp-board { border-color: #5b8cff; box-shadow: 0 0 0 1px #5b8cff55, 0 18px 50px #0008; }
+.dp-intel { box-shadow: none; }
+.dp-note { font-size: .9rem; color: var(--text); }

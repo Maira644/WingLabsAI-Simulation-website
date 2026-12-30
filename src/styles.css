@@ -5,7 +5,7 @@
   --card-2: #1b2440;
   --line: #26304f;
   --text: #eef1fb;
-  --muted: #9aa4c4;
+  --muted: #bcc5e3;
   --blue: #2b7bff;
   --blue-d: #0f5bd8;
   --purple: #7c5cff;
@@ -30,7 +30,7 @@ h3 { font-size: 1.05rem; font-weight: 600; }
 p { margin: 0 0 .8rem; }
 a { color: #6aa5ff; text-decoration: none; }
 a:hover { text-decoration: underline; }
-.muted { color: var(--muted); } .small { font-size: .82rem; }
+.muted { color: var(--muted); } .small { font-size: .875rem; }
 .row { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; }
 .row-between { justify-content: space-between; }
 .stack > * + * { margin-top: 1.15rem; }
@@ -347,3 +347,15 @@ table.simple tr.me td { background: #2b7bff1f; }
 .stat > div:last-child { min-width: 0; }
 .stat-value { overflow-wrap: anywhere; }
 @media (max-width: 480px) { .stat { padding: .75rem; gap: .6rem; } .stat-icon { width: 36px; height: 36px; } .stat-value { font-size: 1.1rem; } }
+/* visible keyboard focus */
+:focus-visible { outline: 2px solid #8ec5ff; outline-offset: 2px; }
+
+/* skeleton loading state */
+.skel { display: grid; gap: 1rem; padding: .5rem 0; }
+.skel-label { color: var(--text); font-weight: 500; }
+.skel-block { height: 110px; border-radius: var(--radius); border: 1px solid var(--line);
+  background: linear-gradient(100deg, #151c30 30%, #25315a 50%, #151c30 70%) 0 0 / 300% 100%;
+  animation: skel 1.4s linear infinite; }
+.skel-block:first-of-type { height: 160px; }
+@keyframes skel { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .skel-block { animation: none; } }

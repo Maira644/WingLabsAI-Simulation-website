@@ -149,7 +149,7 @@
 }
 .ttv-vignette { position: fixed; inset: 0; z-index: 2; pointer-events: none; box-shadow: inset 0 0 190px rgba(0, 0, 0, .55); }
 .ttv-case { max-width: 1000px; margin: 0 auto; display: flex; flex-direction: column; gap: 1.25rem; position: relative; }
-.ttv-dev { animation: ttv-develop 1.1s ease-out backwards; animation-delay: calc(var(--d, 0) * .22s + .1s); }
+.ttv-dev { animation: ttv-develop .5s ease-out backwards; animation-delay: calc(var(--d, 0) * .07s); }
 @keyframes ttv-develop { from { opacity: 0; filter: sepia(1) brightness(1.9) blur(9px); transform: translateY(18px); } }
 
 .ttv-arrival {
